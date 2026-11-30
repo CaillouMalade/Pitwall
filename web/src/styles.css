@@ -4,7 +4,7 @@
 /*
   Pitwall's look: frosted panels over a soft glow that takes its colour from the
   weekend's temperature (blue for cold, green for mild, orange for hot), with a
-  faint sky of sun, cloud or rain over it. In the charts and maps, rain is
+  faint sky over it: a light in the top corner for sun, pale clouds, or rain. In the charts and maps, rain is
   always blue, temperature orange and wind green.
 */
 
@@ -270,7 +270,7 @@ a {
 
 /*
   The sky: a faint hint of the weekend's weather over the glow. Sun is a soft
-  light from the top corner, cloud a few pale shapes across it, rain thin
+  warm light in the top right corner, cloud a few pale shapes across it, rain thin
   slanting lines. Each stands still, like the glow.
 */
 .sky,
@@ -285,36 +285,31 @@ a {
 }
 .sky .sun {
   inset: auto;
-  top: -22vw;
-  right: -22vw;
-  width: 70vw;
-  height: 70vw;
-  max-width: 760px;
-  max-height: 760px;
-  background:
-    radial-gradient(circle, var(--sky-light) 0, transparent 30%),
-    repeating-conic-gradient(
-      from 190deg,
-      var(--sky-light) 0deg 5deg,
-      transparent 9deg 22deg,
-      var(--sky-light) 26deg
-    );
-  -webkit-mask: radial-gradient(circle, #000 10%, transparent 68%);
-  mask: radial-gradient(circle, #000 10%, transparent 68%);
-  filter: blur(7px);
+  top: -35vw;
+  right: -35vw;
+  width: 90vw;
+  height: 90vw;
+  max-width: 900px;
+  max-height: 900px;
+  background: radial-gradient(
+    circle,
+    var(--sky-light) 0,
+    color-mix(in srgb, var(--sky-light) 40%, transparent) 35%,
+    transparent 70%
+  );
 }
 .app[data-sky="sun"] .sky .sun {
-  opacity: 0.22;
+  opacity: 0.32;
 }
 .app[data-sky="cloud"] .sky .sun {
-  opacity: 0.1;
+  opacity: 0.14;
 }
-/* On a phone the sun sits just under the top bar. */
+/* On a phone the light comes from the corner under the status bar. */
 :root[data-platform="android"] .sky .sun {
-  top: calc(var(--inset-top) - 12vw);
-  right: -30vw;
-  width: 100vw;
-  height: 100vw;
+  top: -45vw;
+  right: -45vw;
+  width: 120vw;
+  height: 120vw;
 }
 .sky .cloud {
   inset: auto;
