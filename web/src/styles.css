@@ -3,8 +3,9 @@
 
 /*
   Pitwall's look: frosted panels over a soft glow that takes its colour from the
-  weekend's weather (amber for dry, blue for wet). Rain is always blue,
-  temperature orange and wind green, in every chart, tile and map.
+  weekend's temperature (blue for cold, green for mild, orange for hot), with a
+  faint sky of sun, cloud or rain over it. In the charts and maps, rain is
+  always blue, temperature orange and wind green.
 */
 
 :root {
@@ -46,6 +47,13 @@
   --mood-2: #94a3b8;
   --mood-3: #cbd5e1;
   --glow: 0.5;
+  /* A temperature written in the colour of its band. */
+  --cold: #1f6fe0;
+  --mild: #13924f;
+  --hot: #e0560f;
+  --sky-light: rgba(255, 186, 72, 0.75);
+  --sky-cloud: rgba(120, 132, 156, 0.16);
+  --sky-rain: rgba(60, 90, 140, 0.1);
   --shadow:
     0 1px 1px rgba(20, 30, 60, 0.04), 0 10px 30px -12px rgba(20, 30, 60, 0.18);
   --shadow-lift:
@@ -110,6 +118,12 @@
   --series-3: #36d6a4;
   --series-4: #c18bff;
   --glow: 0.42;
+  --cold: #6aa9ff;
+  --mild: #4fd88c;
+  --hot: #ff8f52;
+  --sky-light: rgba(255, 226, 160, 0.55);
+  --sky-cloud: rgba(200, 212, 235, 0.11);
+  --sky-rain: rgba(170, 200, 255, 0.07);
   --shadow:
     0 1px 0 rgba(255, 255, 255, 0.03) inset,
     0 16px 40px -18px rgba(0, 0, 0, 0.7);
@@ -118,20 +132,20 @@
     0 24px 50px -18px rgba(0, 0, 0, 0.85);
 }
 
-/* The weekend's weather sets the glow. */
-.app[data-mood="dry"] {
-  --mood: #f59e0b;
-  --mood-2: #fb7185;
-  --mood-3: #fde047;
+/* The weekend's temperature sets the glow. */
+.app[data-mood="hot"] {
+  --mood: #f97316;
+  --mood-2: #f43f5e;
+  --mood-3: #fbbf24;
 }
 
-.app[data-mood="mixed"] {
-  --mood: #14b8a6;
-  --mood-2: #38bdf8;
-  --mood-3: #f59e0b;
+.app[data-mood="mild"] {
+  --mood: #10b981;
+  --mood-2: #22c55e;
+  --mood-3: #84cc16;
 }
 
-.app[data-mood="wet"] {
+.app[data-mood="cold"] {
   --mood: #3b82f6;
   --mood-2: #6366f1;
   --mood-3: #22d3ee;
@@ -252,6 +266,103 @@ a {
   bottom: -18vw;
   background: var(--mood-3);
   opacity: calc(var(--glow) * 0.6);
+}
+
+/*
+  The sky: a faint hint of the weekend's weather over the glow. Sun is a soft
+  light from the top corner, cloud a few pale shapes across it, rain thin
+  slanting lines. Each stands still, like the glow.
+*/
+.sky,
+.sky span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.app[data-sky] .sky {
+  opacity: 1;
+}
+.sky .sun {
+  inset: auto;
+  top: -22vw;
+  right: -22vw;
+  width: 70vw;
+  height: 70vw;
+  max-width: 760px;
+  max-height: 760px;
+  background:
+    radial-gradient(circle, var(--sky-light) 0, transparent 30%),
+    repeating-conic-gradient(
+      from 190deg,
+      var(--sky-light) 0deg 5deg,
+      transparent 9deg 22deg,
+      var(--sky-light) 26deg
+    );
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 68%);
+  mask: radial-gradient(circle, #000 10%, transparent 68%);
+  filter: blur(7px);
+}
+.app[data-sky="sun"] .sky .sun {
+  opacity: 0.22;
+}
+.app[data-sky="cloud"] .sky .sun {
+  opacity: 0.1;
+}
+/* On a phone the sun sits just under the top bar. */
+:root[data-platform="android"] .sky .sun {
+  top: calc(var(--inset-top) - 12vw);
+  right: -30vw;
+  width: 100vw;
+  height: 100vw;
+}
+.sky .cloud {
+  inset: auto;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side at 30% 60%, var(--sky-cloud), transparent),
+    radial-gradient(closest-side at 55% 40%, var(--sky-cloud), transparent),
+    radial-gradient(closest-side at 75% 62%, var(--sky-cloud), transparent);
+  filter: blur(14px);
+}
+.sky .cloud:nth-child(2) {
+  width: 70vw;
+  height: 26vw;
+  top: 14vh;
+  right: -12vw;
+}
+.sky .cloud:nth-child(3) {
+  width: 60vw;
+  height: 22vw;
+  top: 52vh;
+  left: -14vw;
+}
+.app[data-sky="cloud"] .sky .cloud,
+.app[data-sky="rain"] .sky .cloud {
+  opacity: 1;
+}
+.sky .rain {
+  background: repeating-linear-gradient(
+    105deg,
+    transparent 0 22px,
+    var(--sky-rain) 22px 23px
+  );
+  -webkit-mask: linear-gradient(180deg, #000, transparent 85%);
+  mask: linear-gradient(180deg, #000, transparent 85%);
+}
+.app[data-sky="rain"] .sky .rain {
+  opacity: 1;
+}
+
+/* A figure in the colour of its temperature band. */
+.band-cold {
+  color: var(--cold);
+}
+.band-mild {
+  color: var(--mild);
+}
+.band-hot {
+  color: var(--hot);
 }
 
 .sidebar {
@@ -2713,24 +2824,81 @@ legend {
   backdrop-filter: blur(28px) saturate(1.4);
   border-bottom-color: var(--border);
 }
-.phone-track {
-  position: relative;
+.track-current.phone-track {
+  display: flex;
   flex: 1;
   min-width: 0;
-}
-.phone-track .track-current {
-  display: flex;
   background: var(--surface);
   backdrop-filter: var(--blur);
   border-top-color: var(--edge);
   box-shadow: var(--shadow);
 }
-.phone-track select {
-  position: absolute;
-  inset: 0;
+/* The list of tracks, in the sheet the track card opens. */
+.track-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 -10px;
+  overflow-y: auto;
+}
+.track-group h3 {
+  margin: 0 0 4px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.track-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.track-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  height: 100%;
-  opacity: 0;
+  min-height: 56px;
+  padding: 6px 12px;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: 12px;
+}
+.track-row:active {
+  background: var(--hover);
+}
+.track-row[aria-current="true"] {
+  background: var(--selected);
+}
+.track-row-map {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 40px;
+}
+.track-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.track-row-name {
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track-row-sub {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.track-row-check {
+  flex: none;
+  color: var(--mood);
 }
 .phone-menu {
   position: relative;

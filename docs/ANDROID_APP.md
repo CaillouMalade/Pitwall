@@ -6,9 +6,9 @@ The Android app is the same interface as the browser and desktop apps, packaged 
 
 The pages, charts, maps and colours are the desktop ones. Only the frame around them changes, and only inside the packaged app:
 
-- A top bar replaces the sidebar. It carries the sidebar's track card (outline, name, local time), which opens the system's track picker, and a menu with Add a track, Edit track, Edit sessions, Settings and About. Sessions are picked on the pages themselves.
+- A top bar replaces the sidebar. It carries the sidebar's track card (outline, name, local time), which opens the list of tracks as a sheet, and a menu with Add a track, Edit track, Edit sessions, Settings and About. Sessions are picked on the pages themselves.
 - The page tabs keep their pills, gathered in a frosted dock at the bottom that stays on screen. Each page opens from its top.
-- The glow behind the panels is sized for the phone; the desktop sizes it by window width, which leaves almost none on a narrow screen.
+- The glow behind the panels follows the weekend's temperature: blue below 12 °C, green from 12 to 24 °C, orange above. A faint sky over it shows sun, cloud or rain, and each session's temperature takes the same colours. The glow is sized for the phone; the desktop sizes it by window width, which leaves almost none on a narrow screen.
 - Figures and session tiles sit two abreast.
 - Dialogs rise from the bottom edge. The Android back gesture closes the open dialog or menu, then returns to the weekend overview, then leaves the app.
 - On the maps, one finger scrolls the page and two fingers move and zoom the map.
@@ -52,7 +52,7 @@ capacitor.config.ts                 App identity, User-Agent and system-bar inse
 android/                            Gradle project, theme, icons and launch screen
 android/app/.../PitwallShellPlugin  Window colour behind the system bars
 web/src/lib/native.ts               Platform detection, share sheet, system bars, back gesture
-web/src/components/PhoneBar.tsx     Top bar with the track picker and menu
+web/src/components/PhoneBar.tsx     Top bar with the track sheet and menu
 web/src/styles.css                  Phone chrome under :root[data-platform="android"]
 e2e/phone.spec.ts                   Phone layout checks with a stand-in bridge
 ```

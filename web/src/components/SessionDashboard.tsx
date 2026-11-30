@@ -33,6 +33,7 @@ import {
   type Estimate,
 } from "../lib/stats.ts";
 import type { ForecastPoint, Track } from "../lib/types.ts";
+import { bandClass } from "../lib/weather-mood.ts";
 import { useForecast, useRadar, useRainGrid } from "../lib/use-data.ts";
 import { COMPASS_SECTORS, voteText } from "../lib/wind.ts";
 import { HOUR, windowStart } from "../lib/windows.ts";
@@ -320,7 +321,11 @@ function SessionView({
             tone="temp"
             label="Temperature"
             foot={agreement(grades.temperature)}
-            value={format.temperature(combined.temperature.value)}
+            value={
+              <span className={bandClass(combined.temperature.value)}>
+                {format.temperature(combined.temperature.value)}
+              </span>
+            }
             detail={rangeText(
               combined.temperature,
               format.temperatureUnit,

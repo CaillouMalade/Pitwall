@@ -14,6 +14,7 @@ import { useFormat } from "../lib/settings.tsx";
 import { formatCoordinates } from "../lib/tracks.ts";
 import type { ForecastPoint, Track } from "../lib/types.ts";
 import { useForecast } from "../lib/use-data.ts";
+import { bandClass } from "../lib/weather-mood.ts";
 import { useOutlineLookup, useTrackShape } from "../lib/use-outline.ts";
 import { DAY } from "../lib/windows.ts";
 import { trackZone, zoneName } from "../lib/zone.ts";
@@ -156,7 +157,9 @@ function SessionTiles({
                     ) : (
                       <Sun size={20} aria-hidden="true" />
                     )}
-                    {format.temperature(combined.temperature.value)}
+                    <span className={bandClass(combined.temperature.value)}>
+                      {format.temperature(combined.temperature.value)}
+                    </span>
                   </span>
                   <span className="tile-rows">
                     <span>

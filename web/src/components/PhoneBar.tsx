@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   CalendarClock,
+  Check,
   ChevronDown,
   Info,
   MoreVertical,
@@ -15,6 +16,7 @@ import type { Track } from "../lib/types.ts";
 import { useTrackShape } from "../lib/use-outline.ts";
 import { trackZone, zoneName } from "../lib/zone.ts";
 import { TrackMap } from "./TrackMap.tsx";
+import { Dialog } from "./ui.tsx";
 
 interface Props {
   userTracks: readonly Track[];
@@ -50,6 +52,7 @@ export function PhoneBar({
   const zone = trackZone(track);
   const shape = useTrackShape(track);
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
@@ -69,51 +72,59 @@ export function PhoneBar({
   ];
   return (
     <header className={scrolled ? "phone-bar scrolled" : "phone-bar"}>
-      {/* The sidebar's track card; the system's own picker opens over it. */}
-      <div className="phone-track">
-        <div className="track-current" aria-hidden="true">
-          {shape && (
-            <TrackMap
-              shape={shape}
-              label=""
-              width={64}
-              height={48}
-              margin={5}
-              className="mini"
-            />
-          )}
-          <span className="track-current-text">
-            <span className="track-current-name">{track.name}</span>
-            <span className="track-current-sub">
-              {track.country || formatCoordinates(track)} ·{" "}
-              {formatClock(now, zone)} {zoneName(now, zone)}
-            </span>
+      {/* The sidebar's track card; it opens the list of tracks as a sheet. */}
+      <button
+        type="button"
+        className="track-current phone-track"
+        aria-haspopup="dialog"
+        aria-label={`Track: ${track.name}. Choose another track`}
+        onClick={() => setPicking(true)}
+      >
+        {shape && (
+          <TrackMap
+            shape={shape}
+            label=""
+            width={64}
+            height={48}
+            margin={5}
+            className="mini"
+          />
+        )}
+        <span className="track-current-text">
+          <span className="track-current-name">{track.name}</span>
+          <span className="track-current-sub">
+            {track.country || formatCoordinates(track)} ·{" "}
+            {formatClock(now, zone)} {zoneName(now, zone)}
           </span>
-          <ChevronDown size={16} className="chevron" />
-        </div>
-        <select
-          aria-label="Track"
-          value={track.id}
-          onChange={(event) => onSelect(event.target.value)}
-        >
-          <optgroup label="FIA Grade 1">
-            {GRADE1_TRACKS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </optgroup>
-          {userTracks.length > 0 && (
-            <optgroup label="Your tracks">
-              {userTracks.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-      </div>
+        </span>
+        <ChevronDown size={16} className="chevron" aria-hidden="true" />
+      </button>
+      {picking && (
+        <Dialog title="Track" onClose={() => setPicking(false)}>
+          <div className="track-sheet">
+            <TrackGroup
+              title="FIA Grade 1"
+              tracks={GRADE1_TRACKS}
+              current={track.id}
+              onSelect={(id) => {
+                setPicking(false);
+                onSelect(id);
+              }}
+            />
+            {userTracks.length > 0 && (
+              <TrackGroup
+                title="Your tracks"
+                tracks={userTracks}
+                current={track.id}
+                onSelect={(id) => {
+                  setPicking(false);
+                  onSelect(id);
+                }}
+              />
+            )}
+          </div>
+        </Dialog>
+      )}
       <div className="phone-menu">
         <button
           type="button"
@@ -153,5 +164,76 @@ export function PhoneBar({
         )}
       </div>
     </header>
+  );
+}
+
+function TrackGroup({
+  title,
+  tracks,
+  current,
+  onSelect,
+}: {
+  title: string;
+  tracks: readonly Track[];
+  current: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section className="track-group" aria-label={title}>
+      <h3>{title}</h3>
+      <ul>
+        {tracks.map((item) => (
+          <li key={item.id}>
+            <TrackRow
+              track={item}
+              current={item.id === current}
+              onSelect={() => onSelect(item.id)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TrackRow({
+  track,
+  current,
+  onSelect,
+}: {
+  track: Track;
+  current: boolean;
+  onSelect: () => void;
+}) {
+  const shape = useTrackShape(track);
+  return (
+    <button
+      type="button"
+      className="track-row"
+      aria-current={current ? "true" : undefined}
+      onClick={onSelect}
+    >
+      <span className="track-row-map" aria-hidden="true">
+        {shape && (
+          <TrackMap
+            shape={shape}
+            label=""
+            width={56}
+            height={40}
+            margin={4}
+            className="mini"
+          />
+        )}
+      </span>
+      <span className="track-row-text">
+        <span className="track-row-name">{track.name}</span>
+        <span className="track-row-sub">
+          {track.country || formatCoordinates(track)}
+        </span>
+      </span>
+      {current && (
+        <Check size={18} aria-hidden="true" className="track-row-check" />
+      )}
+    </button>
   );
 }

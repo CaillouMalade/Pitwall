@@ -53,9 +53,13 @@ test("the phone app has a top bar for the track and tabs along the bottom", asyn
     ).toBe(true);
   }
 
-  await page.getByLabel("Track", { exact: true }).selectOption({
-    label: "Monza",
-  });
+  await page.getByRole("button", { name: /Choose another track/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Track" });
+  await expect(
+    sheet.getByRole("button", { name: /Portimão|Red Bull Ring/ }).first(),
+  ).toBeVisible();
+  await sheet.getByRole("button", { name: /^Monza/ }).click();
+  await expect(sheet).toBeHidden();
   await expect(
     page.getByRole("heading", { level: 1, name: "Monza" }),
   ).toBeVisible();

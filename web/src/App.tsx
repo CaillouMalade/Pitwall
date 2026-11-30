@@ -44,6 +44,7 @@ import {
 } from "./lib/storage.ts";
 import type { Track } from "./lib/types.ts";
 import { useForecast, useOnline } from "./lib/use-data.ts";
+import { weatherMood } from "./lib/weather-mood.ts";
 import { isZone, trackZone } from "./lib/zone.ts";
 
 export const PAGES = [
@@ -67,7 +68,6 @@ export type PageId = (typeof PAGES)[number]["id"];
 type DialogId = "add-track" | "edit-track" | "weekend" | "settings" | "about";
 
 /** The colour of the app follows the weekend: dry, mixed or wet. */
-type Mood = "calm" | "dry" | "mixed" | "wet";
 
 function useNow(): number {
   // The weekend moves at the track's midnight; checking every minute is plenty.
@@ -181,21 +181,26 @@ export default function App() {
   }, [track.id, track.latitude, track.longitude, track.timezone, online]);
 
   const forecast = useForecast(track);
-  const mood = useMemo((): Mood => {
-    if (forecast.data.state !== "ready") return "calm";
+  // The weekend still to come sets the colours: its temperature and its sky.
+  const mood = useMemo(() => {
+    if (forecast.data.state !== "ready") return null;
     const { points } = forecast.data.value;
-    let wet = 0;
-    let known = 0;
-    for (const item of sessions) {
-      const combined = combinePeriod(points, item.start, item.end, (source) =>
-        centreOf(source, track),
-      );
-      if (combined.rainVoters === 0) continue;
-      known++;
-      if (combined.rainVotes * 2 >= combined.rainVoters) wet++;
-    }
-    if (known === 0) return "calm";
-    return wet === 0 ? "dry" : wet * 2 >= known ? "wet" : "mixed";
+    const ahead = sessions.filter((item) => item.end > now);
+    return weatherMood(
+      (ahead.length > 0 ? ahead : sessions).map((item) => {
+        const combined = combinePeriod(points, item.start, item.end, (source) =>
+          centreOf(source, track),
+        );
+        return {
+          temperature: combined.temperature.value,
+          wet:
+            combined.rainVoters === 0
+              ? null
+              : combined.rainVotes * 2 >= combined.rainVoters,
+        };
+      }),
+    );
+    // The clock only matters when a session ends, so `now` is left out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forecast.data, sessions]);
   // Tracks that were deleted since drop out of the comparison.
@@ -232,11 +237,17 @@ export default function App() {
   };
 
   return (
-    <div className="app" data-mood={mood}>
+    <div className="app" data-mood={mood?.band ?? "calm"} data-sky={mood?.sky}>
       <div className="ambient" aria-hidden="true">
         <i />
         <i />
         <i />
+        <div className="sky">
+          <span className="sun" />
+          <span className="cloud" />
+          <span className="cloud" />
+          <span className="rain" />
+        </div>
       </div>
       <a className="skip-link" href="#content">
         Skip to content
