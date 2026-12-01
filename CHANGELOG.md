@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0-preview.3.1 for Android — The weather's colours
+
+- The glow behind the pages follows the weekend's temperature: blue below 12 °C, green from 12 to 24 °C, orange above. It no longer differs from one track to the next. Each session's temperature is written in the same colours.
+- A faint sky over the glow: a warm light in the top corner when no session expects rain, pale clouds when some do, a few drops as on a windscreen when most do.
+- The track card opens a sheet listing every circuit with its outline, in place of the system's plain list.
+
 ## 3.0.0-preview.3 for Android — Pitwall on a phone
 
 The first Android app: the pages of Preview 3 in a phone frame, as an APK file.
