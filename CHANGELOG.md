@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0-preview.4 — The weather's colours
+
+The desktop app catches up with the Android app.
+
+- The glow behind the pages follows the weekend's temperature: blue below 12 °C, green from 12 to 24 °C, orange above. It no longer differs from one track to the next. Each session's temperature is written in the same colours.
+- A faint sky over the glow: a warm light in the top corner when no session expects rain, pale clouds when some do, a few drops as on a windscreen when most do.
+- How far the forecasts agree is a coloured dot with words ("Forecasts agree", "Some spread", "Forecasts disagree") under each value, in place of a bare "High" or "Low". The headline and the session tiles say what the forecasts disagree on.
+- The explanatory notes under the maps, charts and tables are gone. A value's "80% range" reads "Range"; [the method](docs/METHOD.md) says which range it is.
+- The rain map's switch reads "Forecast" and "Radar". Sessions on the charts are grey bands, no longer the colour of the temperature line.
+- The timeline stays in view only while its maps are, and the 15-minute rain chart is hidden when it has no rain to show.
+
 ## 3.0.0-preview.3.1 for Android — The weather's colours
 
 - The glow behind the pages follows the weekend's temperature: blue below 12 °C, green from 12 to 24 °C, orange above. It no longer differs from one track to the next. Each session's temperature is written in the same colours.
