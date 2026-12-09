@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { GRADE1_TRACKS } from "../web/src/data/grade1-tracks.ts";
+import { BUILT_IN_TRACKS } from "../web/src/data/built-in-tracks.ts";
 import { fetchHistory } from "../web/src/lib/history-source.ts";
 import {
   MIN_DAYS,
@@ -207,7 +207,7 @@ test("the bundled observations load", () => {
   assert.ok(log.some((row) => row.rain !== null));
   assert.ok(observedDays(log, "monza").length >= MIN_DAYS);
   // Every track id in the log that the app knows is a built-in circuit's.
-  const builtIn = new Set(GRADE1_TRACKS.map((track) => track.id));
+  const builtIn = new Set(BUILT_IN_TRACKS.map((track) => track.id));
   assert.ok(builtIn.has("monza") && builtIn.has("spa"));
   // The 6 circuits added last only have one reading: not enough to draw.
   for (const id of [
@@ -219,7 +219,7 @@ test("the bundled observations load", () => {
     "valencia",
   ])
     assert.ok(observedDays(log, id).length < MIN_DAYS, id);
-  // A track the user added is not in the log at all.
+  // The North American circuits are not in the log at all.
   assert.deepEqual(observedDays(log, "sebring"), []);
 });
 

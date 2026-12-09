@@ -23,7 +23,7 @@ History and Track comparison export to CSV by the hour, to line up with your own
 
 ## Tracks and sessions
 
-The 16 FIA Grade 1 circuits in EU countries are built in, with their outlines. **Add a track anywhere** by name, latitude and longitude; tracks you add are kept on your computer and can be edited or deleted. The track list folds away when you do not need it.
+30 circuits are built in. **Europe:** the 16 FIA Grade 1 circuits in EU countries. **North America:** the 14 circuits of the IMSA calendars (Daytona, Sebring, Long Beach, Laguna Seca, Detroit, Watkins Glen, Mosport, Road America, VIR, Indianapolis, Road Atlanta, Mid-Ohio), with Lime Rock and Circuit of the Americas. Each has its outline, except the street circuits of Long Beach and Detroit, which OpenStreetMap does not draw a whole lap of. The track list is grouped by region. **Add a track anywhere** by name, latitude and longitude; tracks you add are kept on your computer and can be edited or deleted. The track list folds away when you do not need it.
 
 Every track starts with the default weekend type: three days from tomorrow, FP1 and FP3 at 08:00, FP2 and Qualifying at 14:00, Race at 13:00 for two hours. **Each track can have its own weekend:** the date of its first day, and the name, day, start and length of up to 8 sessions. **A weekend can be saved as a type** ("Sprint weekend", "Test day"), reused on any track, and made the default.
 

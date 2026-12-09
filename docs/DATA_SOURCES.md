@@ -22,7 +22,7 @@ No source needs an account or a key, and nothing here costs money.
 | OpenWeather (bundled log)         | History fallback                                                  | Allowed as read here, with **one point unconfirmed** (redistribution is not spelled out)                  | ODbL                          |
 | RainViewer                        | Rain radar                                                        | **Unconfirmed.** The terms say "personal and educational use"; a free public app is not mentioned         | Its own terms                 |
 | OpenStreetMap tiles               | Maps                                                              | Allowed under the tile usage policy                                                                       | ODbL                          |
-| OpenStreetMap data (bundled)      | The outline of the 16 built-in circuits                           | Allowed, with credit                                                                                      | ODbL                          |
+| OpenStreetMap data (bundled)      | The outline and position of the built-in circuits                 | Allowed, with credit                                                                                      | ODbL                          |
 | Overpass API (overpass-api.de)    | The outline of a track the user adds, **only when the user asks** | **Discouraged by its operators for an app with many users.** One request per added track, on a button     | ODbL (the data)               |
 | Sentinel-2 cloudless by EOX       | Satellite view                                                    | Allowed. **Non-commercial only**                                                                          | CC BY-NC-SA 4.0               |
 | Esri World Imagery                | (removed)                                                         | **Not allowed without a paid ArcGIS subscription.** Pitwall 3.0.0-preview.0 used it; it is no longer used | Esri Master Licence Agreement |
@@ -32,7 +32,7 @@ No source needs an account or a key, and nothing here costs money.
 
 - **No background traffic.** Pitwall asks a service only when a track is opened or Refresh is pressed. It never polls while idle.
 - **Caching.** A service's answer for a place is kept for 10 minutes, a failure for 1 minute, a history for 6 hours and the radar list for 10 minutes. On top of that, requests go through the browser engine's HTTP cache with its default settings, so a service's own `Expires` and `Cache-Control` headers are followed and repeat requests are sent with `If-Modified-Since`.
-- **Only where it applies.** A service that does not cover a place (the US service for a European track) is not called at all.
+- **Only where it applies.** A service that does not cover a place (the US service for a European or Canadian track) is not called at all. For a track the user added, whose country Pitwall does not know, the US service may be asked once for a place in Canada or Mexico; it answers that it has no forecast there and is not asked again while the app is open.
 - **Identification.** The desktop app sends `User-Agent: Pitwall/<version> (+https://github.com/Arthur-Brht/pitwall)` on every outside request (`desktop/main.mjs`). The Android app adds the same name to its WebView's User-Agent (`capacitor.config.ts`). A browser cannot set this header, so when Pitwall is run from source in a browser the services see the browser's own.
 - **Coordinates.** Sent with at most 4 decimals (about 11 m) where a service asks for it.
 - **Attribution.** Every source is credited in About, the map credits stay on the maps, and the History pages name their source.
@@ -145,7 +145,8 @@ History now makes more requests than before: "These dates" asks for one week in 
 
 ### OpenStreetMap data: the circuit outlines
 
-- **Bundled:** `web/src/data/track-outlines.json` holds the racing line of each of the 16 built-in circuits, built by `scripts/track-outlines.mjs` from OpenStreetMap ways tagged `highway=raceway`. © OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright); the file is offered under the same licence. The app never downloads these.
+- **Bundled:** `web/src/data/track-outlines.json` holds the racing line of 28 of the 30 built-in circuits, built by `scripts/track-outlines.mjs` from OpenStreetMap ways tagged `highway=raceway`. © OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright); the file is offered under the same licence. The app never downloads these. The 12 North American outlines were read from OpenStreetMap on 9 December 2026. Long Beach and Detroit have none: OpenStreetMap had only a few pieces of these street circuits then (Long Beach's hairpin and infield section, Detroit's pit lane), not a whole lap.
+- **Positions:** the point of each North American circuit in `web/src/data/built-in-tracks.ts` is the middle of its OpenStreetMap outline, or for Long Beach and Detroit the middle of the pieces OpenStreetMap has. The same data, the same licence.
 - **Credit:** the About screen and `THIRD_PARTY.md` name OpenStreetMap for the outlines.
 
 ### Overpass API (discouraged for apps; used only on request)

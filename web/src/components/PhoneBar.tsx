@@ -9,7 +9,7 @@ import {
   Plus,
   Settings,
 } from "lucide-react";
-import { GRADE1_TRACKS } from "../data/grade1-tracks.ts";
+import { BUILT_IN_TRACKS, trackGroups } from "../data/built-in-tracks.ts";
 import { formatClock } from "../lib/format.ts";
 import { formatCoordinates } from "../lib/tracks.ts";
 import type { Track } from "../lib/types.ts";
@@ -102,26 +102,18 @@ export function PhoneBar({
       {picking && (
         <Dialog title="Track" onClose={() => setPicking(false)}>
           <div className="track-sheet">
-            <TrackGroup
-              title="FIA Grade 1"
-              tracks={GRADE1_TRACKS}
-              current={track.id}
-              onSelect={(id) => {
-                setPicking(false);
-                onSelect(id);
-              }}
-            />
-            {userTracks.length > 0 && (
+            {trackGroups([...BUILT_IN_TRACKS, ...userTracks]).map((group) => (
               <TrackGroup
-                title="Your tracks"
-                tracks={userTracks}
+                key={group.title}
+                title={group.title}
+                tracks={group.tracks}
                 current={track.id}
                 onSelect={(id) => {
                   setPicking(false);
                   onSelect(id);
                 }}
               />
-            )}
+            ))}
           </div>
         </Dialog>
       )}

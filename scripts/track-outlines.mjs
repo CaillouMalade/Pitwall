@@ -5,6 +5,8 @@
 //
 // <folder> holds one <track id>.json per circuit: the answer of the Overpass
 // query printed by `node scripts/track-outlines.mjs --query <lat> <lon>`.
+// A circuit without a file in <folder> keeps the outline it already has, so
+// one circuit can be redone without asking for all of them again.
 // The script is run by hand when a circuit changes; the app never runs it.
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -36,6 +38,42 @@ const CIRCUITS = {
   alcaniz: { length: 5345, clockwise: false },
   jerez: { length: 4428, clockwise: true },
   valencia: { length: 4005, clockwise: false },
+  daytona: {
+    length: 5729,
+    clockwise: false,
+    avoid: /2021 NASCAR|Flat Track/,
+  },
+  sebring: { length: 6019, clockwise: true, avoid: /Club Circuit/ },
+  "laguna-seca": { length: 3602, clockwise: false },
+  // The long course with the Boot, 3.4 miles as IMSA gives it.
+  "watkins-glen": { length: 5472, clockwise: true, avoid: /Short Course/ },
+  "road-america": { length: 6515, clockwise: true },
+  vir: {
+    length: 5262,
+    clockwise: true,
+    avoid: /Patriot|North Paddock|Karting/,
+  },
+  // The layout without the Keyhole chicane, as IMSA runs it.
+  "mid-ohio": { length: 3634, clockwise: true },
+  "road-atlanta": {
+    length: 4088,
+    clockwise: true,
+    avoid: /Club Course|Short Course|Motorcycle/,
+  },
+  indianapolis: {
+    length: 3925,
+    clockwise: true,
+    avoid: /Oval|Alternate|Escape/,
+  },
+  mosport: { length: 3957, clockwise: true },
+  "lime-rock": { length: 2462, clockwise: true, avoid: /Autocross|Skidpad/ },
+  // Long Beach and Detroit are street circuits: OpenStreetMap has only a few
+  // pieces of them (2026-12), not a whole lap, so they have no outline.
+  cota: {
+    length: 5513,
+    clockwise: false,
+    avoid: /Short Course|NASCAR|Long Lap|Karting/,
+  },
 };
 
 export const overpassQuery = (latitude, longitude) =>
@@ -216,12 +254,19 @@ if (!folder) {
   process.exit(1);
 }
 
+const target = path.join(root, "web/src/data/track-outlines.json");
+const existing = existsSync(target)
+  ? JSON.parse(readFileSync(target, "utf8"))
+  : {};
 const outlines = {};
 let failed = false;
 for (const [id, circuit] of Object.entries(CIRCUITS)) {
   const file = path.join(folder, `${id}.json`);
   if (!existsSync(file)) {
-    console.log(`${id}: no data, skipped`);
+    if (existing[id]) outlines[id] = existing[id];
+    console.log(
+      `${id}: no data, ${existing[id] ? "kept the outline it had" : "skipped"}`,
+    );
     continue;
   }
   const ways = JSON.parse(readFileSync(file, "utf8")).elements.filter(
@@ -322,7 +367,6 @@ for (const [id, circuit] of Object.entries(CIRCUITS)) {
   );
 }
 
-const target = path.join(root, "web/src/data/track-outlines.json");
 writeFileSync(target, JSON.stringify(outlines) + "\n");
 console.log(`Wrote ${Object.keys(outlines).length} outlines to ${target}`);
 if (failed) process.exitCode = 1;

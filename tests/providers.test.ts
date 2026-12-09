@@ -433,13 +433,24 @@ test("NWS covers the United States only", async () => {
   const provider = nws(fakeFetch(status(404)));
   assert.equal(provider.covers!(AUSTIN), true);
   assert.equal(provider.covers!(MONZA), false);
-  // Inside the box but not in the US (Toronto): the service says so with a 404.
-  await noCoverage(
-    provider.forecast(
-      { name: "Toronto", latitude: 43.65, longitude: -79.38 },
-      NOW,
-    ),
+  assert.equal(provider.covers!({ ...AUSTIN, country: "United States" }), true);
+  // Mosport is inside the box, but its country is known: it is not asked.
+  assert.equal(
+    provider.covers!({
+      name: "Mosport",
+      latitude: 44.0485,
+      longitude: -78.6748,
+      country: "Canada",
+    }),
+    false,
   );
+  // Inside the box but not in the US (Toronto), country unknown: the service
+  // says so with a 404 once, and the place is not asked again.
+  const toronto = { name: "Toronto", latitude: 43.65, longitude: -79.38 };
+  assert.equal(provider.covers!(toronto), true);
+  await noCoverage(provider.forecast(toronto, NOW));
+  assert.equal(provider.covers!(toronto), false);
+  assert.equal(provider.covers!(AUSTIN), true);
 });
 
 test("NWS only follows a link to its own grid data", async () => {

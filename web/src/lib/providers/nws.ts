@@ -1,7 +1,7 @@
 // The US National Weather Service: the forecasters' own gridded forecast, for
 // places in the United States. Two steps: the grid cell of a point, then its data.
 
-import { getJson, type FetchLike } from "../http.ts";
+import { getJson, ServiceError, type FetchLike } from "../http.ts";
 import {
   HOUR,
   hourlyToWindows,
@@ -19,11 +19,17 @@ import {
   record,
   time,
   validateLocation,
+  type Location,
 } from "./read.ts";
 import type { ForecastProvider } from "./index.ts";
 
-/** The 50 states and Puerto Rico; places in this box but outside the US answer 404. */
+/**
+ * The 50 states and Puerto Rico. The box holds much of Canada and Mexico too:
+ * a place there whose country is known is not asked, and one whose country is
+ * not known is asked once, answers 404 and is not asked again.
+ */
 const AREA = [17, -180, 72, -64] as const;
+const COUNTRY = "United States";
 const GRID = "https://api.weather.gov/gridpoints/";
 const LABEL = "The National Weather Service";
 
@@ -85,19 +91,33 @@ function millimetres(value: number, unit: string): number {
 export function nws(fetchImpl?: FetchLike): ForecastProvider {
   // The grid cell of a place does not change, so it is asked for once.
   const grids = new Map<string, string>();
+  // Places the service said it does not cover, for as long as the app is open.
+  const outside = new Set<string>();
+  const pointOf = (location: Location) =>
+    `${fourDecimals(location.latitude)},${fourDecimals(location.longitude)}`;
   return {
     id: "nws",
     sources: ["nws"],
-    covers: (location) => insideBox(location, AREA),
+    covers: (location) =>
+      insideBox(location, AREA) &&
+      (!location.country || location.country === COUNTRY) &&
+      !outside.has(pointOf(location)),
     async forecast(location, now) {
       validateLocation(location);
-      const point = `${fourDecimals(location.latitude)},${fourDecimals(location.longitude)}`;
+      const point = pointOf(location);
       let grid = grids.get(point);
       if (!grid) {
-        const answer = await getJson(
-          `https://api.weather.gov/points/${point}`,
-          { fetch: fetchImpl, noCoverageStatuses: [404] },
-        );
+        let answer: unknown;
+        try {
+          answer = await getJson(`https://api.weather.gov/points/${point}`, {
+            fetch: fetchImpl,
+            noCoverageStatuses: [404],
+          });
+        } catch (error) {
+          if (error instanceof ServiceError && error.kind === "no-coverage")
+            outside.add(point);
+          throw error;
+        }
         grid = readOrFail(formatMessage(LABEL), () => {
           const url = record(record(answer).properties).forecastGridData;
           // Only ever follow a link to the service's own grid data.

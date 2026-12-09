@@ -1,4 +1,5 @@
 import { AlertTriangle, Check } from "lucide-react";
+import { trackGroups } from "../data/built-in-tracks.ts";
 import { csvName, hourlyCsv } from "../lib/csv.ts";
 import { formatIsoWeekday } from "../lib/format.ts";
 import type { HistoryPeriod } from "../lib/history-source.ts";
@@ -32,12 +33,20 @@ export interface Choice {
   slot: number;
 }
 
-/** The track being looked at and the next one in the list, to start with. */
+/**
+ * The track being looked at and, to start with, the next one in its own group
+ * (Europe, North America or the user's), or else in the whole list.
+ */
 export function defaultChoices(
   tracks: readonly Track[],
   current: Track,
 ): Choice[] {
-  const other = tracks.find((track) => track.id !== current.id);
+  const group = trackGroups(tracks).find((item) =>
+    item.tracks.some((track) => track.id === current.id),
+  );
+  const other =
+    group?.tracks.find((track) => track.id !== current.id) ??
+    tracks.find((track) => track.id !== current.id);
   return [current, ...(other ? [other] : [])].map((track, slot) => ({
     id: track.id,
     slot,
@@ -82,35 +91,42 @@ export function ComparisonPage({
         <PeriodSwitch period={period} onPeriod={onPeriod} />
       </PageHeader>
       <div
-        className="chips"
+        className="chip-groups"
         role="group"
         aria-label={`Tracks to compare, 2 to ${MAX_COMPARED}`}
       >
-        {tracks.map((track) => {
-          const choice = chosen.find((item) => item.id === track.id);
-          const full = !choice && chosen.length >= MAX_COMPARED;
-          return (
-            <button
-              key={track.id}
-              type="button"
-              className="chip"
-              aria-pressed={!!choice}
-              disabled={full}
-              onClick={() => toggle(track)}
-            >
-              {choice ? (
-                <span
-                  className="chip-dot"
-                  style={{ background: SERIES[choice.slot] }}
-                  aria-hidden="true"
-                >
-                  <Check size={10} strokeWidth={3} />
-                </span>
-              ) : null}
-              {track.name}
-            </button>
-          );
-        })}
+        {trackGroups(tracks).map((group) => (
+          <div key={group.title} className="chip-group">
+            <div className="list-divider">{group.title}</div>
+            <div className="chips">
+              {group.tracks.map((track) => {
+                const choice = chosen.find((item) => item.id === track.id);
+                const full = !choice && chosen.length >= MAX_COMPARED;
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    className="chip"
+                    aria-pressed={!!choice}
+                    disabled={full}
+                    onClick={() => toggle(track)}
+                  >
+                    {choice ? (
+                      <span
+                        className="chip-dot"
+                        style={{ background: SERIES[choice.slot] }}
+                        aria-hidden="true"
+                      >
+                        <Check size={10} strokeWidth={3} />
+                      </span>
+                    ) : null}
+                    {track.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
       {chosen.length < 2 ? (
         <Empty>Pick at least two tracks to compare.</Empty>

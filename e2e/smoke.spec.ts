@@ -147,7 +147,12 @@ test("the track list folds away, and stays as it was left", async ({
   const toggle = page.getByRole("button", { name: /Red Bull Ring\. / });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
-  await expect(list.getByRole("button")).toHaveCount(16);
+  // Europe's 16 circuits, then North America's 14, each under its name.
+  await expect(list.getByRole("button")).toHaveCount(30);
+  await expect(list.locator(".list-divider")).toHaveText([
+    "Europe",
+    "North America",
+  ]);
   await list.getByRole("button", { name: "Monza" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Monza" }),
@@ -328,6 +333,82 @@ test("with one service left, the page says so instead of drawing a range", async
   await expect(combined.getByText(/^Range /)).toHaveCount(0);
 });
 
+test("the North American circuits are built in", async ({
+  page,
+  services,
+  isMobile,
+}) => {
+  await page.goto("/");
+  // A phone has a plain select, grouped the same way, instead of the list.
+  const select = page.locator("select.track-select");
+  await expect(select.locator("optgroup")).toHaveCount(2);
+  await expect(
+    select.locator('optgroup[label="North America"] option'),
+  ).toHaveCount(14);
+  const choose = async (name: string) => {
+    if (isMobile) await select.selectOption({ label: name });
+    else {
+      const list = page.getByRole("list", { name: "Tracks" });
+      if (!(await list.isVisible()))
+        await page
+          .getByRole("button", { name: /Choose another track/ })
+          .click();
+      await list
+        .getByRole("button", {
+          name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`),
+        })
+        .click();
+    }
+  };
+  await choose("Daytona");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Daytona" }),
+  ).toBeVisible();
+  // Its outline comes with the app.
+  await expect(
+    page
+      .getByRole("region", { name: "Circuit" })
+      .getByRole("img", { name: "Layout of Daytona" }),
+  ).toBeVisible();
+  expect(services.requests).not.toContain("overpass-api.de");
+  // Its clock is Florida's, and the National Weather Service answers.
+  await expect(
+    page.getByRole("heading", { name: /^Sessions local time · GMT-5/ }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Sources" })
+      .getByTitle("US National Weather Service: answered"),
+  ).toBeVisible();
+
+  // Long Beach is a street circuit OpenStreetMap has no whole lap of: it says
+  // so, and does not ask for one.
+  await choose("Long Beach");
+  const circuit = page.getByRole("region", { name: "Circuit" });
+  await expect(
+    circuit.getByText(/does not have the whole lap of this street circuit/),
+  ).toBeVisible();
+  await expect(circuit.getByRole("button")).toHaveCount(0);
+  expect(services.requests).not.toContain("overpass-api.de");
+
+  // Mosport is in Canada: the National Weather Service is not asked.
+  const asked = services.requests.filter(
+    (host) => host === "api.weather.gov",
+  ).length;
+  await choose("Mosport (CTMP)");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Mosport (CTMP)" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Sources" })
+      .getByTitle("US National Weather Service: nothing for this place"),
+  ).toBeVisible();
+  expect(
+    services.requests.filter((host) => host === "api.weather.gov"),
+  ).toHaveLength(asked);
+});
+
 test("a track anywhere: add, keep, edit and delete", async ({
   page,
   services,
@@ -346,28 +427,34 @@ test("a track anywhere: add, keep, edit and delete", async ({
   await expect(
     dialog.getByText("A track called Monza is already in the list."),
   ).toBeVisible();
-  await dialog.getByLabel("Name").fill("Sebring");
+  // Sebring is built in now.
+  await dialog.getByLabel("Name").fill("sebring");
+  await add.click();
+  await expect(
+    dialog.getByText("A track called Sebring is already in the list."),
+  ).toBeVisible();
+  await dialog.getByLabel("Name").fill("Homestead");
   await dialog.getByLabel("Latitude").fill("north");
   await add.click();
   await expect(
     dialog.getByText("Latitude must be a number, for example 50.43."),
   ).toBeVisible();
-  await dialog.getByLabel("Latitude").fill("27.4547");
-  await dialog.getByLabel("Longitude").fill("-281.3483");
+  await dialog.getByLabel("Latitude").fill("25.4519");
+  await dialog.getByLabel("Longitude").fill("-280.4089");
   await add.click();
   await expect(
     dialog.getByText("Longitude must be between -180 and 180."),
   ).toBeVisible();
 
-  // Florida: thousands of kilometres from any of the built-in circuits.
-  await dialog.getByLabel("Longitude").fill("-81.3483");
+  // Florida: no built-in circuit is here.
+  await dialog.getByLabel("Longitude").fill("-80.4089");
   await add.click();
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sebring" }),
+    page.getByRole("heading", { level: 1, name: "Homestead" }),
   ).toBeVisible();
   await expect(page.locator(".subtitle")).toContainText(
-    "27.4547° N, 81.3483° W",
+    "25.4519° N, 80.4089° W",
   );
   // Its time zone is looked up.
   await expect(
@@ -386,7 +473,7 @@ test("a track anywhere: add, keep, edit and delete", async ({
     outline.getByText("Racetrack lines from OpenStreetMap near this place"),
   ).toBeVisible();
   await expect(
-    outline.getByRole("img", { name: "Layout of Sebring" }),
+    outline.getByRole("img", { name: "Layout of Homestead" }),
   ).toBeVisible();
   expect(
     services.requests.filter((host) => host === "overpass-api.de"),
@@ -400,11 +487,11 @@ test("a track anywhere: add, keep, edit and delete", async ({
 
   await page.reload();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sebring" }),
+    page.getByRole("heading", { level: 1, name: "Homestead" }),
   ).toBeVisible();
   // The outline is kept: it is drawn again without asking.
   await expect(
-    outline.getByRole("img", { name: "Layout of Sebring" }),
+    outline.getByRole("img", { name: "Layout of Homestead" }),
   ).toBeVisible();
   expect(
     services.requests.filter((host) => host === "overpass-api.de"),
@@ -416,28 +503,28 @@ test("a track anywhere: add, keep, edit and delete", async ({
   ).toBeVisible();
 
   // Edit: a new name, kept.
-  await page.getByRole("button", { name: "Edit Sebring" }).click();
+  await page.getByRole("button", { name: "Edit Homestead" }).click();
   const edit = page.getByRole("dialog", { name: "Edit track" });
-  await expect(edit.getByLabel("Latitude")).toHaveValue("27.4547");
-  await edit.getByLabel("Name").fill("Sebring Raceway");
+  await expect(edit.getByLabel("Latitude")).toHaveValue("25.4519");
+  await edit.getByLabel("Name").fill("Homestead-Miami");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sebring Raceway" }),
+    page.getByRole("heading", { level: 1, name: "Homestead-Miami" }),
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Sebring Raceway" }),
+    page.getByRole("heading", { level: 1, name: "Homestead-Miami" }),
   ).toBeVisible();
 
   // Delete asks once more, then the track is gone.
-  await page.getByRole("button", { name: "Edit Sebring Raceway" }).click();
+  await page.getByRole("button", { name: "Edit Homestead-Miami" }).click();
   await edit.getByRole("button", { name: "Delete", exact: true }).click();
-  await edit.getByRole("button", { name: "Delete Sebring Raceway" }).click();
+  await edit.getByRole("button", { name: "Delete Homestead-Miami" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Red Bull Ring" }),
   ).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Sebring Raceway")).toHaveCount(0);
+  await expect(page.getByText("Homestead-Miami")).toHaveCount(0);
   // The built-in circuits cannot be edited.
   await expect(
     page.getByRole("button", { name: /^Edit Red Bull/ }),
@@ -791,8 +878,9 @@ test("track comparison uses the same tracks as the sidebar", async ({
       "pitwall-tracks",
       JSON.stringify([
         {
+          // Saved before Sebring was built in: it moves to "sebring-2".
           id: "sebring",
-          name: "Sebring",
+          name: "Homestead",
           country: "",
           latitude: 27.4547,
           longitude: -81.3483,
@@ -803,10 +891,11 @@ test("track comparison uses the same tracks as the sidebar", async ({
   await page.goto("/");
   await openPage(page, "Track comparison");
   const chips = page.getByRole("group", { name: /Tracks to compare/ });
-  // The 16 built-in circuits and the user's own track, in the sidebar's order.
-  await expect(chips.getByRole("button")).toHaveCount(17);
+  // The 30 built-in circuits and the user's own track, in the sidebar's order.
+  await expect(chips.getByRole("button")).toHaveCount(31);
   await expect(chips.getByRole("button").first()).toHaveText("Red Bull Ring");
-  await expect(chips.getByRole("button").last()).toHaveText("Sebring");
+  await expect(chips.getByRole("button").last()).toHaveText("Homestead");
+  await expect(chips.getByRole("button", { name: "Sebring" })).toHaveCount(1);
   await expect(chips.getByRole("button", { name: "Nogaro" })).toHaveCount(0);
   // It starts with the track being looked at and the next one.
   await expect(chips.getByRole("button", { pressed: true })).toHaveText([
@@ -817,7 +906,7 @@ test("track comparison uses the same tracks as the sidebar", async ({
   await expect(rows.getByRole("heading", { level: 3 })).toHaveCount(2);
 
   await chips.getByRole("button", { name: "Zandvoort" }).click();
-  await chips.getByRole("button", { name: "Sebring" }).click();
+  await chips.getByRole("button", { name: "Homestead" }).click();
   // At most 4: the other tracks can't be added.
   await expect(chips.getByRole("button", { name: "Jerez" })).toBeDisabled();
   // One row of charts per track, from wettest to driest: the invented archive
@@ -826,7 +915,7 @@ test("track comparison uses the same tracks as the sidebar", async ({
     "Zandvoort",
     "Spa-Francorchamps",
     "Red Bull Ring",
-    "Sebring",
+    "Homestead",
   ]);
   const summary = page.getByRole("region", {
     name: "Sun 18 Oct to Mon 16 Nov",
@@ -845,11 +934,11 @@ test("track comparison uses the same tracks as the sidebar", async ({
   const download = page.waitForEvent("download");
   await summary.getByRole("button", { name: "Export hourly CSV" }).click();
   expect((await download).suggestedFilename()).toBe(
-    "pitwall-red-bull-ring-spa-francorchamps-zandvoort-sebring-2026-10-18-to-2026-11-16-hourly.csv",
+    "pitwall-red-bull-ring-spa-francorchamps-zandvoort-homestead-2026-10-18-to-2026-11-16-hourly.csv",
   );
 
   // With one track left there is nothing to compare.
-  for (const name of ["Zandvoort", "Sebring", "Spa-Francorchamps"])
+  for (const name of ["Zandvoort", "Homestead", "Spa-Francorchamps"])
     await chips.getByRole("button", { name }).click();
   await expect(
     page.getByText("Pick at least two tracks to compare."),

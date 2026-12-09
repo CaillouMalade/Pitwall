@@ -15,7 +15,7 @@ import { TrackDialog } from "./components/TrackDialog.tsx";
 import { WeekendDialog } from "./components/WeekendDialog.tsx";
 import { WeekendOverview } from "./components/WeekendOverview.tsx";
 import { Welcome } from "./components/Welcome.tsx";
-import { GRADE1_TRACKS } from "./data/grade1-tracks.ts";
+import { BUILT_IN_TRACKS } from "./data/built-in-tracks.ts";
 import type { HistoryPeriod } from "./lib/history-source.ts";
 import { isNativeApp, onNativeBack } from "./lib/native.ts";
 import { fetchZone } from "./lib/rain-map.ts";
@@ -31,7 +31,7 @@ import { centreOf } from "./lib/sources.ts";
 import { combinePeriod } from "./lib/stats.ts";
 import {
   loadPlans,
-  loadUserTracks,
+  loadUserTracksBeside,
   loadWeekendTypes,
   readText,
   savePlan,
@@ -80,10 +80,15 @@ function useNow(): number {
 }
 
 export default function App() {
-  const [userTracks, setUserTracks] = useState<Track[]>(() => loadUserTracks());
-  const tracks = useMemo(() => [...GRADE1_TRACKS, ...userTracks], [userTracks]);
+  const [userTracks, setUserTracks] = useState<Track[]>(() =>
+    loadUserTracksBeside(BUILT_IN_TRACKS),
+  );
+  const tracks = useMemo(
+    () => [...BUILT_IN_TRACKS, ...userTracks],
+    [userTracks],
+  );
   const [selectedId, setSelectedId] = useState(
-    () => readText(SELECTED_TRACK_KEY) ?? GRADE1_TRACKS[0].id,
+    () => readText(SELECTED_TRACK_KEY) ?? BUILT_IN_TRACKS[0].id,
   );
   const track = tracks.find((item) => item.id === selectedId) ?? tracks[0];
   const [plans, setPlans] = useState<Record<string, WeekendPlan>>(() =>
@@ -232,7 +237,7 @@ export default function App() {
       saveUserTracks(userTracks.filter((item) => item.id !== removed.id)),
     );
     if (plans[removed.id]) setPlans(savePlan(removed.id, null));
-    selectTrack(GRADE1_TRACKS[0].id);
+    selectTrack(BUILT_IN_TRACKS[0].id);
     close();
   };
 

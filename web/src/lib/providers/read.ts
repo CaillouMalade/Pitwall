@@ -7,6 +7,8 @@ export interface Location {
   name: string;
   latitude: number;
   longitude: number;
+  /** Known for the built-in circuits; empty or missing for a user's track. */
+  country?: string;
 }
 
 /** Stop an unusable location before any request is sent. */

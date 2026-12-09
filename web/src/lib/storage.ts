@@ -99,6 +99,51 @@ export function loadUserTracks(store = defaultStore()): Track[] {
   return Array.isArray(value) ? value.filter(isTrack) : [];
 }
 
+/**
+ * The tracks a user added, with none under the id of a built-in circuit.
+ * Pitwall 3.0.0-preview.5 added circuits whose ids a user's own track may
+ * already have, such as "sebring": that track moves to a free id ("sebring-2"),
+ * and its weekend and the "last track open" go with it. Saved once, so it
+ * happens on the first start only.
+ */
+export function loadUserTracksBeside(
+  builtIn: readonly Track[],
+  store = defaultStore(),
+): Track[] {
+  const tracks = loadUserTracks(store);
+  const builtInIds = new Set(builtIn.map((track) => track.id));
+  // Every id in use, so a moved track takes one nobody has.
+  const taken = new Set([...builtInIds, ...tracks.map((track) => track.id)]);
+  const moved = new Map<string, string>();
+  const result = tracks.map((track) => {
+    if (!builtInIds.has(track.id)) return track;
+    let number = 2;
+    while (taken.has(`${track.id}-${number}`)) number++;
+    const id = `${track.id}-${number}`;
+    taken.add(id);
+    // The weekend saved under that id was the (first) track's.
+    if (!moved.has(track.id)) moved.set(track.id, id);
+    return { ...track, id };
+  });
+  if (moved.size === 0) return tracks;
+  // The weekends as saved, read or not: only the moved ones change.
+  const plans = readJson(WEEKENDS_KEY, store);
+  if (typeof plans === "object" && plans !== null && !Array.isArray(plans)) {
+    const all = plans as Record<string, unknown>;
+    for (const [from, to] of moved)
+      if (from in all) {
+        all[to] = all[from];
+        delete all[from];
+      }
+    writeText(WEEKENDS_KEY, JSON.stringify(all), store);
+  }
+  const selected = readText(SELECTED_TRACK_KEY, store);
+  if (selected !== null && moved.has(selected))
+    writeText(SELECTED_TRACK_KEY, moved.get(selected)!, store);
+  writeText(USER_TRACKS_KEY, JSON.stringify(result), store);
+  return result;
+}
+
 export const SAVE_FAILED_MESSAGE =
   "Could not save on this device. Check that storage is allowed.";
 

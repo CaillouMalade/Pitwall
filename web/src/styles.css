@@ -2258,6 +2258,16 @@ input[type="range"] {
   gap: 6px;
 }
 
+/* The comparison's chips, one row of them per region. */
+.chip-groups {
+  display: grid;
+  gap: 10px;
+}
+
+.chip-group .list-divider {
+  margin: 0 0 6px;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

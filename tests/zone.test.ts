@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GRADE1_TRACKS } from "../web/src/data/grade1-tracks.ts";
+import { BUILT_IN_TRACKS } from "../web/src/data/built-in-tracks.ts";
 import {
   formatClock,
   formatCountdown,
@@ -85,7 +85,7 @@ test("only real zones are used", () => {
 });
 
 test("every built-in circuit has a time zone this computer knows", () => {
-  for (const track of GRADE1_TRACKS)
+  for (const track of BUILT_IN_TRACKS)
     assert.equal(isZone(track.timezone), true, track.id);
 });
 

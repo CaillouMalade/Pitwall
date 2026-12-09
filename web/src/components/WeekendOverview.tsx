@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatWeekday,
 } from "../lib/format.ts";
+import { BUILT_IN_TRACKS } from "../data/built-in-tracks.ts";
 import { agreementText } from "../lib/dashboard.ts";
 import { combineForecasts, combinePeriod, confidence } from "../lib/stats.ts";
 import { centreOf } from "../lib/sources.ts";
@@ -46,6 +47,18 @@ export function trackSubtitle(track: Track): string {
 function TrackCard({ track }: { track: Track }) {
   const shape = useTrackShape(track);
   const lookup = useOutlineLookup(track);
+  // A built-in circuit OpenStreetMap has no whole lap of: it never asks.
+  if (!shape && BUILT_IN_TRACKS.some((item) => item.id === track.id))
+    return (
+      <Card className="track-card" title="Circuit">
+        <div className="outline-ask">
+          <p>
+            OpenStreetMap does not have the whole lap of this street circuit
+            yet, so there is no outline to draw.
+          </p>
+        </div>
+      </Card>
+    );
   if (!shape)
     return (
       <Card className="track-card" title="Circuit">

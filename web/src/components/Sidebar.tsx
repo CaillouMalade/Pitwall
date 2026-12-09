@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Info, Pencil, Plus, Settings } from "lucide-react";
-import { GRADE1_TRACKS } from "../data/grade1-tracks.ts";
+import { trackGroups } from "../data/built-in-tracks.ts";
 import { formatClock, formatCountdown, formatDayTime } from "../lib/format.ts";
 import type { Session } from "../lib/sessions.ts";
 import { readText, TRACKS_COLLAPSED_KEY, writeText } from "../lib/storage.ts";
@@ -43,6 +43,7 @@ export function Sidebar({
   onAbout,
 }: Props) {
   const own = userTracks.some((item) => item.id === track.id);
+  const groups = trackGroups(tracks);
   const zone = trackZone(track);
   const shape = useTrackShape(track);
   // The list is closed until asked for: most visits stay on one track.
@@ -132,22 +133,15 @@ export function Sidebar({
           value={track.id}
           onChange={(event) => onSelect(event.target.value)}
         >
-          <optgroup label="FIA Grade 1">
-            {GRADE1_TRACKS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </optgroup>
-          {userTracks.length > 0 && (
-            <optgroup label="Your tracks">
-              {userTracks.map((item) => (
+          {groups.map((group) => (
+            <optgroup key={group.title} label={group.title}>
+              {group.tracks.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
               ))}
             </optgroup>
-          )}
+          ))}
         </select>
 
         <div
@@ -156,22 +150,24 @@ export function Sidebar({
           hidden={!open}
         >
           <ul className="track-list" aria-label="Tracks">
-            {tracks.map((item, index) => (
-              <li key={item.id}>
-                {index === GRADE1_TRACKS.length && (
-                  <div className="list-divider">Your tracks</div>
-                )}
-                <button
-                  type="button"
-                  className="track-item"
-                  aria-current={item.id === track.id ? "true" : undefined}
-                  onClick={() => onSelect(item.id)}
-                >
-                  <span className="track-name">{item.name}</span>
-                  <span className="track-country">{item.country}</span>
-                </button>
-              </li>
-            ))}
+            {groups.flatMap((group) =>
+              group.tracks.map((item, index) => (
+                <li key={item.id}>
+                  {index === 0 && (
+                    <div className="list-divider">{group.title}</div>
+                  )}
+                  <button
+                    type="button"
+                    className="track-item"
+                    aria-current={item.id === track.id ? "true" : undefined}
+                    onClick={() => onSelect(item.id)}
+                  >
+                    <span className="track-name">{item.name}</span>
+                    <span className="track-country">{item.country}</span>
+                  </button>
+                </li>
+              )),
+            )}
           </ul>
         </div>
       </section>

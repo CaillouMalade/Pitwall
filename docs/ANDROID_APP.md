@@ -6,7 +6,7 @@ The Android app is the same interface as the browser and desktop apps, packaged 
 
 The pages, charts, maps and colours are the desktop ones. Only the frame around them changes, and only inside the packaged app:
 
-- A top bar replaces the sidebar. It carries the sidebar's track card (outline, name, local time), which opens the list of tracks as a sheet, and a menu with Add a track, Edit track, Edit sessions, Settings and About. Sessions are picked on the pages themselves.
+- A top bar replaces the sidebar. It carries the sidebar's track card (outline, name, local time), which opens the list of tracks as a sheet (Europe, North America, then your own), and a menu with Add a track, Edit track, Edit sessions, Settings and About. Sessions are picked on the pages themselves.
 - The page tabs keep their pills, gathered in a frosted dock at the bottom that stays on screen. Each page opens from its top.
 - The glow behind the panels follows the weekend's temperature: blue below 12 °C, green from 12 to 24 °C, orange above. A faint sky over it shows sun, cloud or rain, and each session's temperature takes the same colours. The glow is sized for the phone; the desktop sizes it by window width, which leaves almost none on a narrow screen.
 - Figures and session tiles sit two abreast.

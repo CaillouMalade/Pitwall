@@ -2,18 +2,27 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GRADE1_TRACKS } from "../web/src/data/grade1-tracks.ts";
+import {
+  BUILT_IN_TRACKS,
+  EUROPE_TRACKS,
+  NORTH_AMERICA_TRACKS,
+  trackGroups,
+} from "../web/src/data/built-in-tracks.ts";
 import {
   loadProvidersOff,
   loadSnapshot,
   loadUnits,
+  loadPlans,
   loadUserTracks,
+  loadUserTracksBeside,
   MAX_SNAPSHOTS,
+  SELECTED_TRACK_KEY,
   saveProvidersOff,
   saveSnapshot,
   saveUnits,
   saveUserTracks,
   USER_TRACKS_KEY,
+  WEEKENDS_KEY,
   type KeyValueStore,
 } from "../web/src/lib/storage.ts";
 import {
@@ -27,7 +36,9 @@ import {
 import type { Track } from "../web/src/lib/types.ts";
 import { memoryStore } from "./helpers.ts";
 
-const GRADE1 = [...GRADE1_TRACKS];
+// The tests of tracks a user adds use the European list only, so that
+// Sebring and Daytona can stand for tracks the user adds.
+const GRADE1 = [...EUROPE_TRACKS];
 
 // The built-in list
 
@@ -38,6 +49,124 @@ test("the 16 Grade 1 circuits", () => {
   assert.equal(monza.name, "Monza");
   assert.equal(typeof monza.latitude, "number");
   assert.equal(new Set(GRADE1.map((track) => track.id)).size, 16);
+});
+
+test("the 14 North American circuits, after the European ones", () => {
+  assert.equal(NORTH_AMERICA_TRACKS.length, 14);
+  assert.deepEqual(BUILT_IN_TRACKS, [
+    ...EUROPE_TRACKS,
+    ...NORTH_AMERICA_TRACKS,
+  ]);
+  // A new install still opens on the same circuit.
+  assert.equal(BUILT_IN_TRACKS[0].id, "red-bull-ring");
+  assert.equal(new Set(BUILT_IN_TRACKS.map((track) => track.id)).size, 30);
+  // By name, as they are listed.
+  const names = NORTH_AMERICA_TRACKS.map((track) => track.name);
+  assert.deepEqual(
+    names,
+    [...names].sort((a, b) => a.localeCompare(b)),
+  );
+  for (const track of NORTH_AMERICA_TRACKS) {
+    // North America, west of the Atlantic and south of the Arctic.
+    assert.ok(track.latitude > 25 && track.latitude < 50, track.id);
+    assert.ok(track.longitude > -125 && track.longitude < -65, track.id);
+    assert.match(track.timezone ?? "", /^America\//, track.id);
+    assert.ok(["United States", "Canada"].includes(track.country), track.id);
+  }
+  const mosport = NORTH_AMERICA_TRACKS.find((track) => track.id === "mosport");
+  assert.equal(mosport?.country, "Canada");
+  assert.equal(mosport?.timezone, "America/Toronto");
+});
+
+/** A track as a user adds it, at Sebring. */
+const ADDED: Track = {
+  id: "sebring",
+  name: "Sebring",
+  country: "",
+  latitude: 27.4547,
+  longitude: -81.3483,
+};
+
+test("the list is shown by region, then the user's own tracks", () => {
+  const mine: Track = { ...ADDED, id: "my-track", name: "My track" };
+  const groups = trackGroups([...BUILT_IN_TRACKS, mine]);
+  assert.deepEqual(
+    groups.map((group) => [group.title, group.tracks.length]),
+    [
+      ["Europe", 16],
+      ["North America", 14],
+      ["Your tracks", 1],
+    ],
+  );
+  assert.deepEqual(
+    trackGroups(BUILT_IN_TRACKS).map((group) => group.title),
+    ["Europe", "North America"],
+  );
+});
+
+// A track the user added before 3.0.0-preview.5 under the id of a circuit
+// that is now built in.
+
+test("a user's track under a new built-in id moves, with its weekend", () => {
+  const store = memoryStore();
+  saveUserTracks(
+    [
+      { ...ADDED },
+      { ...ADDED, id: "cota", name: "COTA (mine)" },
+      { ...ADDED, id: "nogaro", name: "Nogaro" },
+    ],
+    store,
+  );
+  store.setItem(
+    WEEKENDS_KEY,
+    JSON.stringify({ sebring: "kept as it is", nogaro: "kept as well" }),
+  );
+  store.setItem(SELECTED_TRACK_KEY, "sebring");
+  const tracks = loadUserTracksBeside(BUILT_IN_TRACKS, store);
+  assert.deepEqual(
+    tracks.map((track) => [track.id, track.name]),
+    [
+      ["sebring-2", "Sebring"],
+      ["cota-2", "COTA (mine)"],
+      ["nogaro", "Nogaro"],
+    ],
+  );
+  // The weekend and the open track follow the track; nothing else moves.
+  const weekends = JSON.parse(store.getItem(WEEKENDS_KEY)!);
+  assert.deepEqual(Object.keys(weekends).sort(), ["nogaro", "sebring-2"]);
+  assert.equal(weekends["sebring-2"], "kept as it is");
+  assert.equal(store.getItem(SELECTED_TRACK_KEY), "sebring-2");
+  assert.deepEqual(loadUserTracks(store), tracks);
+  // Once moved, it stays: a second start changes nothing.
+  assert.deepEqual(loadUserTracksBeside(BUILT_IN_TRACKS, store), tracks);
+});
+
+test("tracks without a clash are left as they are", () => {
+  const store = memoryStore();
+  // Two tracks under one id of the user's own are left as they were.
+  saveUserTracks(
+    [
+      { ...ADDED, id: "my-sebring" },
+      { ...ADDED, id: "my-sebring", name: "Again" },
+    ],
+    store,
+  );
+  store.setItem(SELECTED_TRACK_KEY, "monza");
+  const writes: string[] = [];
+  const watched: KeyValueStore = {
+    getItem: (key) => store.getItem(key),
+    setItem: (key, value) => {
+      writes.push(key);
+      store.setItem(key, value);
+    },
+  };
+  assert.deepEqual(
+    loadUserTracksBeside(BUILT_IN_TRACKS, watched).map((track) => track.id),
+    ["my-sebring", "my-sebring"],
+  );
+  assert.deepEqual(writes, []);
+  assert.equal(store.getItem(SELECTED_TRACK_KEY), "monza");
+  assert.deepEqual(loadPlans(store), {});
 });
 
 // The checks, one message each

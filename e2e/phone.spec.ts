@@ -63,6 +63,20 @@ test("the phone app has a top bar for the track and tabs along the bottom", asyn
   await expect(
     page.getByRole("heading", { level: 1, name: "Monza" }),
   ).toBeVisible();
+  // The North American circuits have a group of their own.
+  await page.getByRole("button", { name: /Choose another track/ }).click();
+  await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
+    "Europe",
+    "North America",
+  ]);
+  await sheet
+    .getByRole("region", { name: "North America" })
+    .getByRole("button", { name: /^Daytona/ })
+    .click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Daytona" }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
