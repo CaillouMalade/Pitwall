@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0-preview.5 — North America
+
+For the desktop app and the Android app.
+
+- 14 North American circuits are built in, next to the 16 European ones: Daytona, Sebring, Long Beach, Laguna Seca, Detroit, Watkins Glen, Mosport (Canadian Tire Motorsport Park), Road America, VIR, Indianapolis, Road Atlanta and Mid-Ohio, from the IMSA calendars, with Lime Rock and Circuit of the Americas. Each comes with its local time and, except the street circuits of Long Beach and Detroit, its outline from OpenStreetMap.
+- The track list, the phone's track sheet and the comparison's tracks are grouped: Europe, North America, then your own. A comparison starts with a second track from the same region.
+- A track you added under the name of one of these circuits keeps its weekend. If its id was taken by the new circuit (a track you called "Sebring"), it moves to a new one ("sebring-2") on the first start.
+- The US National Weather Service is no longer asked for a track in Canada.
+
 ## 3.0.0-preview.4 — The weather's colours
 
 The desktop app catches up with the Android app.
