@@ -1,88 +1,82 @@
 # Pitwall
 
-Pitwall is a desktop app for Mac and Windows that helps you plan around the weather at a racetrack. Pick a circuit, and it puts several weather forecasts side by side, shows recent rain radar over the track, and lays out the rain, wind, gusts and temperatures expected during your sessions.
+Pitwall compares weather forecasts for each session of a race weekend. Pick a circuit, enter your session times and see when rain is expected, how the wind changes around the lap and where the forecasts disagree.
 
-Weather models often disagree, and before a track day or a race weekend it helps to see where they agree and where they don't before deciding when to run. Pitwall is a planning aid. It can't tell you how much grip the track will have, and it can't promise that a session will be dry.
+It's free, with no account and no API key. Download 3.0.0 Preview 5 for [Windows and macOS](https://github.com/CaillouMalade/pitwall/releases/tag/v3.0.0-preview.5) or [Android](https://github.com/CaillouMalade/pitwall/releases/tag/android-3.0.0-preview.5).
 
-You don't need an account, an API key, Terminal or any other software to use it. You download it, install it and open it like any other app.
+![Pitwall's weekend overview for Daytona on the desktop](docs/images/v3-na-desktop-daytona-light.png)
 
-![Pitwall's rain dashboard, with example data](docs/images/dashboard.png)
+<table>
+  <tr>
+    <td><img src="docs/images/v3-na-phone-daytona-top.png" width="220" alt="Weekend overview for Daytona on an Android phone"></td>
+    <td><img src="docs/images/v3-na-phone-daytona.png" width="220" alt="Forecast sources and the satellite view of Daytona on a phone"></td>
+    <td><img src="docs/images/v3-na-phone-tracksheet.png" width="220" alt="The phone's track sheet with the North American circuits"></td>
+  </tr>
+</table>
 
-[Dark mode](docs/images/dashboard-dark.png) · [Mobile layout](docs/images/dashboard-mobile.png) · [Short walkthrough video](docs/images/walkthrough.webm)
+[Dark mode](docs/images/v3-na-desktop-daytona-dark.png) · [Track list](docs/images/v3-na-desktop-tracklist-dark.png)
 
-The screenshots and video use made-up example data to show the interface. When you use the app, it shows real forecasts.
+These are screenshots of Preview 5 showing a live forecast for Daytona.
 
-## Download
+## Install
 
-The latest versions are on the [Releases page](https://github.com/Arthur-Brht/pitwall/releases).
+- **Windows** 10 or 11 (64-bit). Run the setup `.exe`.
+- **macOS** 13 or newer, Apple silicon or Intel. Open the `.dmg` and drag Pitwall into Applications.
+- **Android** 7 or newer. Open the `.apk` on the phone and allow the install when asked, since it isn't in a store.
 
-**Mac** (macOS 13 Ventura or newer, Apple silicon or Intel): download the `.dmg`, open it and drag Pitwall into Applications. Then open it from Applications, Launchpad or the Dock.
-
-**Windows** (Windows 10 or 11, 64-bit Intel or AMD): download the setup `.exe`, run it and follow the steps. Pitwall then appears in the Start menu and on your desktop.
-
-These are preview builds. The Mac app isn't signed with an Apple Developer ID or notarised by Apple, and the Windows app isn't signed either, so your computer may warn you before opening it or block it. The [Mac notes](docs/MAC_APP.md) and [Windows notes](docs/WINDOWS_APP.md) explain what to expect.
+The installers aren't signed, so Windows and macOS warn you before opening them. The [install notes](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/docs/RELEASE.md) show how to get past the warning. Each release has a checksum file, and older versions are on the [Releases page](https://github.com/CaillouMalade/pitwall/releases).
 
 ## What it does
 
-Pitwall has five main views.
+- **Weekend overview** shows the circuit's layout, a tile for each session, and rain, temperature and wind hour by hour with the range between forecasts.
+- **Session dashboard** gives a verdict for one session, such as "7 of 8 expect rain", a rain map you can play through, recent radar and the wind on each straight.
+- **History** shows what's normal for the weekend's dates over past years.
+- **Track comparison** puts 2 to 4 tracks side by side over the same days.
 
-- **Dashboard** brings together the estimated chance of rain, forecast agreement, humidity, air temperature and wind for a window you choose. Rain timing uses 15-minute regional forecasts where available and hourly windows elsewhere. [How to read the dashboard](docs/DASHBOARD.md).
+30 circuits are built in, 16 in Europe and 14 in North America, from Daytona and Sebring to Road America and Circuit of the Americas. You can add any other track by name and coordinates, and give each track its own sessions in local time.
 
-- **Overview** gives the outlook for your circuit, the next 24 hours and a map with recent rain radar.
-- **Sessions** lets you enter a session's date, start time and length, and see what each forecast expects for rain and gusts during it, including any windows where the models expect it to stay dry. You can save and edit your sessions, add them to your calendar, and back them up to a file.
-- **Models** compares the forecasts in detail. Light, moderate and heavy rain guides give the charts context. You can switch individual forecasts on or off to see where they differ.
-- **History** keeps the forecasts Pitwall has fetched, so you can look back at what was predicted, export it as a CSV file, and compare it with weather station measurements you import.
-
-You can choose from a list of known circuits, including Dijon-Prenois, search for any place, or enter coordinates and a timezone yourself. Light, dark and system appearance are all available. The radar has a taller map, smooth transitions, playback speeds and From/To controls under its map options. It still shows real scans ten minutes apart; blending doesn't add observations between them.
-
-![Comparing forecasts for a planned session, with example data](docs/images/planner.png)
+On Android, tap the track name at the top to switch circuits and use the tabs at the bottom to move between pages.
 
 ## Where the weather comes from
 
-Eight forecast feeds are enabled by default: ECMWF IFS, DWD ICON, NOAA GFS, Météo-France, UK Met Office, Canada GEM, Japan JMA and MET Norway. Manage forecasts lets you choose what to fetch for each circuit, with KNMI and ItaliaMeteo as extra regional options. Most feeds come through [Open-Meteo](https://open-meteo.com/); MET Norway is contacted directly. Radar comes from RainViewer.
+Pitwall asks up to 19 forecast sources from 14 forecasting centres. Most come through Open-Meteo, including ECMWF, NOAA GFS, DWD ICON, Météo-France and the UK Met Office. MET Norway, the US National Weather Service and some regional services join in where they cover the track. Each centre counts once, and the combined value is their median.
 
-More feeds don't automatically mean more independent opinions. Some models are related, so they can agree and still be wrong. Forecast agreement is a count; the dashboard's separate rain estimate comes from ECMWF, GFS and ICON ensembles, which each contain multiple model runs. It shows their range as well as the middle estimate. Radar shows recent rain rather than a forecast, and zooming in on the track doesn't give you corner-by-corner detail. [More on the sources and their limits](docs/API_SOURCES.md).
+Radar comes from RainViewer, maps and circuit outlines from OpenStreetMap, and the satellite view from Sentinel-2 cloudless by EOX. The [method](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/docs/METHOD.md) and [data sources](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/docs/DATA_SOURCES.md) pages have the details.
 
-The country names identify the agency running each model. Japan's JMA, for example, runs a global model that covers Europe too.
+## Limitations
+
+- These are preview builds.
+- The range shows how far the forecasts are apart, not a probability. Forecasts can agree and still be wrong, so don't rely on Pitwall alone for a safety decision.
+- The Android app doesn't use MET Norway.
+- Long Beach and Detroit have no circuit outline.
+- Fresh forecasts need a connection. Offline, Pitwall shows the last forecast it loaded and when it was fetched.
 
 ## Your data
 
-Your circuits, sessions, preferences and saved forecasts stay on your computer. Pitwall doesn't upload your plans or history to a hosted service, and there's no cloud sync. Your computer asks the weather and map providers directly for the location you're looking at, so they see that location and ordinary connection details, as any website would.
+Your tracks, sessions and settings are stored on your device, with no account or cloud sync. The weather and map services see the locations you look at and ordinary connection details such as your IP address. [Privacy details](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/docs/PRIVACY.md).
 
-Pitwall needs internet for fresh forecasts, search, maps and radar. Offline, it still opens and shows any forecasts you already have, labelled with when they were fetched.
+## For developers
 
-To move your plans to another computer, or from an older browser version of Pitwall, export a backup file from Preferences and import it in the app. History is exported separately as a CSV file. [Privacy and storage details](docs/PRIVACY.md).
+This `main` branch holds the older 2.x code. The current sources are on two other branches.
 
-## Running it from source
+- [`v3/racetrack`](https://github.com/CaillouMalade/pitwall/tree/v3/racetrack) has the desktop and browser app, tagged `v3.0.0-preview.5`.
+- [`android/v3`](https://github.com/CaillouMalade/pitwall/tree/android/v3) adds the Android build, tagged `android-3.0.0-preview.5`.
 
-This part is only for people who want to work on the code. You need [Node.js 22.13 or newer](https://nodejs.org/en/download).
+Pitwall uses React, TypeScript and Vite, with Electron for the desktop and Capacitor for Android. You need [Node.js](https://nodejs.org/) 22.13 or newer.
 
 ```sh
-git clone https://github.com/Arthur-Brht/pitwall.git pitwall
+git clone -b v3/racetrack https://github.com/CaillouMalade/pitwall.git
 cd pitwall
 npm ci
-npm start -- --open
+npm start          # builds, then serves the app at http://localhost:4173
+npm run dev        # live-reloading app at http://localhost:5173
+npm run check      # lint, formatting, unit tests, types and a production build
+npm run test:e2e   # browser tests on invented answers
+npm run desktop    # the Electron app
 ```
 
-This runs Pitwall in your browser at `http://localhost:4173/` until you stop it with Ctrl+C. See [running locally](docs/RUN_LOCALLY.md) for more.
+Tests never call the weather services. The [Android notes](https://github.com/CaillouMalade/pitwall/blob/android/v3/docs/ANDROID_APP.md) cover the Android build. See also the [changelog](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/CHANGELOG.md) and [contributing guide](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/CONTRIBUTING.md).
 
-For development and tests:
+## Credit and licence
 
-```sh
-npm ci
-npm run dev
-npm run check
-npx playwright install chromium firefox webkit
-npm run build
-npm run test:e2e
-```
-
-The development server uses port 5173. The browser tests run on port 4174 with made-up weather data, so they don't touch your saved data or call the real weather services.
-
-Pitwall is built with React, TypeScript and Vite, and Electron packages it as a desktop app. More detail is in [architecture](docs/ARCHITECTURE.md), [forecast verification](docs/FORECAST_VERIFICATION.md), [testing and verification](docs/VERIFICATION.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md) and the [changelog](CHANGELOG.md).
-
-## Licence
-
-Pitwall's code and documentation are under the [MIT licence](LICENSE). The weather data, radar, circuit outlines and libraries it uses keep their own licences and terms. See [third-party terms](THIRD_PARTY.md).
-
-Open-Meteo's free service is for non-commercial use within its limits. The code's licence doesn't include commercial access to these providers, so check their terms before redistributing Pitwall or using it commercially.
+Pitwall is made by [CaillouMalade](https://github.com/CaillouMalade). The code is under the [MIT licence](LICENSE). Forecasts, radar, maps and imagery keep their providers' terms, listed in [third-party terms](https://github.com/CaillouMalade/pitwall/blob/v3/racetrack/THIRD_PARTY.md). Pitwall isn't affiliated with any circuit, championship or weather service.
