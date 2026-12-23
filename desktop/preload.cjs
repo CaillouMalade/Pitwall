@@ -1,7 +1,19 @@
-const { contextBridge } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
 
-// A read-only marker, with no filesystem, shell or IPC access for the renderer.
-contextBridge.exposeInMainWorld(
-  "pitwallDesktop",
-  Object.freeze({ isDesktop: true }),
-);
+let status = "idle";
+const subscribers = new Set();
+ipcRenderer.on("updates:status", (_event, value) => {
+  status = value;
+  for (const notify of subscribers) notify();
+});
+contextBridge.exposeInMainWorld("pitwallDesktop", {
+  isDesktop: true,
+  status: () => status,
+  subscribe(notify) {
+    subscribers.add(notify);
+    return () => {
+      subscribers.delete(notify);
+    };
+  },
+  update: () => ipcRenderer.send("updates:click"),
+});

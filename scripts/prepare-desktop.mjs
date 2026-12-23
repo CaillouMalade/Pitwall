@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, writeFile, access, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import sharp from "sharp";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -18,6 +19,7 @@ await rm(stage, { recursive: true, force: true });
 await mkdir(stage, { recursive: true });
 for (const relative of [
   "desktop/main.mjs",
+  "desktop/updates.mjs",
   "desktop/app-identity.json",
   "desktop/server.mjs",
   "desktop/policy.mjs",
@@ -50,12 +52,37 @@ await writeFile(
       type: "module",
       main: "desktop/main.mjs",
       repository: metadata.repository,
-      dependencies: {},
+      signedMac:
+        process.platform === "darwin" &&
+        process.env.PITWALL_SIGNED_RELEASE === "1",
+      dependencies: {
+        "electron-updater": metadata.dependencies["electron-updater"],
+        semver: metadata.dependencies.semver,
+      },
     },
     null,
     2,
   ) + "\n",
 );
+// Resolve only desktop runtime dependencies using the project lock and npm cache.
+await cp(
+  path.join(root, "package-lock.json"),
+  path.join(stage, "package-lock.json"),
+);
+execFileSync(
+  process.execPath,
+  [
+    process.env.npm_execpath,
+    "install",
+    "--prefer-offline",
+    "--omit=dev",
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+  ],
+  { cwd: stage, stdio: "inherit" },
+);
+await rm(path.join(stage, "package-lock.json"));
 // Electron's distributed runtime includes Chromium and Node notices separately from web dependencies.
 for (const [source, destination] of [
   ["LICENSE", "ELECTRON_LICENSE.txt"],

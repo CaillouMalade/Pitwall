@@ -2,7 +2,7 @@ name: Build desktop apps
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-preview.[0-9]+"]
   workflow_dispatch:
     inputs:
       signed:
@@ -15,11 +15,24 @@ concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require an exact desktop version on tag pushes
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-preview\.(0|[1-9][0-9]*))?$ ]]
   mac:
+    needs: validate
     runs-on: macos-15
     timeout-minutes: 40
     env:
-      PITWALL_SIGNED_RELEASE: ${{ inputs.signed && '1' || '0' }}
+      PITWALL_SIGNED_RELEASE: ${{ (inputs.signed || (github.event_name == 'push' && github.ref_type == 'tag' && vars.PITWALL_SIGNED_RELEASE == '1')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,8 +43,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - name: Prepare signing credentials for an explicitly requested signed build
-        if: inputs.signed
+      - name: Prepare signing credentials for a signed build
+        if: env.PITWALL_SIGNED_RELEASE == '1'
         env:
           NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
@@ -42,8 +55,8 @@ jobs:
           printf 'APPLE_API_KEY=%s/notary-key.p8\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Build universal Mac installer
         env:
-          CSC_LINK: ${{ inputs.signed && secrets.MAC_CERTIFICATE_P12 || '' }}
-          CSC_KEY_PASSWORD: ${{ inputs.signed && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+          CSC_LINK: ${{ env.PITWALL_SIGNED_RELEASE == '1' && secrets.MAC_CERTIFICATE_P12 || '' }}
+          CSC_KEY_PASSWORD: ${{ env.PITWALL_SIGNED_RELEASE == '1' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
@@ -63,7 +76,7 @@ jobs:
       - name: Run the desktop app against synthetic provider answers
         run: npx playwright test --config playwright.desktop.config.ts
       - name: Verify notarization for the standard installer
-        if: inputs.signed
+        if: env.PITWALL_SIGNED_RELEASE == '1'
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
@@ -83,6 +96,8 @@ jobs:
           path: |
             release/*.dmg
             release/*.zip
+            release/*.zip.blockmap
+            release/*-mac.yml
             release/SHA256SUMS.txt
             release/BUILD-INFO.json
           retention-days: 30
@@ -91,6 +106,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/notary-key.p8"
   windows:
+    needs: validate
     name: Windows installer and installed app
     runs-on: windows-latest
     timeout-minutes: 30
@@ -121,12 +137,15 @@ jobs:
           name: Pitwall-windows-installer
           path: |
             release/*-windows-x64-preview-setup.exe
+            release/*.exe.blockmap
+            release/latest.yml
+            release/preview.yml
             release/WINDOWS-SHA256SUMS.txt
             release/WINDOWS-BUILD-INFO.json
           retention-days: 30
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'CaillouMalade/Pitwall'
     needs: [mac, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -140,11 +159,19 @@ jobs:
         with:
           name: Pitwall-windows-installer
           path: installer
-      - name: Prepare a reviewable download without publishing a release
+      - name: Publish both tested installers and updater files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --draft --title "Pitwall $TAG — Mac and Windows preview" --notes "Download the universal DMG for Mac or the x64 setup EXE for Windows. Both bundle their runtime and need no Terminal or Node.js. The Mac preview is ad-hoc signed and not Apple notarized; the Windows preview is unsigned. Operating-system security policies may warn or block these previews. See the platform build manifests and SHA256 checksum files."
-          gh release upload "$TAG" installer/*
+          flags=()
+          if [[ "$TAG" == *-preview.* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          mac="The Mac DMG is ad-hoc signed and requires manual installation."
+          if [[ -f "installer/Pitwall-${TAG#v}-mac-universal.dmg" ]]; then
+            mac="The universal Mac build is Developer ID signed and notarized."
+          fi
+          gh release create "$TAG" --verify-tag "${flags[@]}" --title "Pitwall $TAG" \
+            --notes "Download the x64 setup EXE for Windows or the universal DMG for Mac. Windows is unsigned and SmartScreen may warn. $mac See the included SHA-256 checksums and build information." installer/*

@@ -16,13 +16,19 @@ npx playwright test --config playwright.desktop.config.ts
 node scripts/package-manifest.mjs   # SHA-256 checksums and build info
 ```
 
-The Windows installer builds on Windows. The Mac build (`npm run desktop:mac`: a universal DMG and ZIP) needs a Mac, so it runs in the "Build desktop apps" workflow (`.github/workflows/macos.yml`) on GitHub's Mac runners. That workflow also builds and tests the Windows installer, and on a `v*` tag it drafts a GitHub release with both installers and their checksums. The draft is not published until someone publishes it.
+## Publish a desktop release
+
+1. Set the version with `npm version 3.0.0-preview.6 --no-git-tag-version` (example preview) or `npm version 3.0.0 --no-git-tag-version` (example stable). Run the checks above and commit the reviewed source, package and lockfile together.
+2. On that commit, run `git tag v3.0.0-preview.6` and `git push origin v3.0.0-preview.6`, substituting the exact version in both commands. Confirm origin is CaillouMalade/Pitwall first. **Pushing the tag publishes automatically** after the Mac and Windows jobs pass. Main pushes and manual runs only build artifacts.
+3. Check GitHub Releases for the installers, ZIP, checksums, build info, EXE and ZIP blockmaps, and `preview.yml` and `preview-mac.yml` (stable uses `latest.yml` and `latest-mac.yml`). Preview tags are prereleases. The workflow uses its built-in token with contents write permission only in the release job.
+
+Signing is optional. For signed tags set the Actions variable `PITWALL_SIGNED_RELEASE=1` and configure repository secrets `MAC_CERTIFICATE_P12` (base64 Developer ID Application certificate and private key), `MAC_CERTIFICATE_PASSWORD`, `APPLE_NOTARY_KEY_P8` (raw key), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Test with the manual signed input first. Missing credentials fail a requested signed build. Use the same signing identity across updates.
 
 ## Before the first public release
 
 These are decisions, not bugs:
 
-1. **Name and version.** The app still calls itself "Pitwall 3 Preview" (`desktop/app-identity.json`) with version `3.0.0-preview.5`, its own profile folder and its own local address, so it can sit next to a 2.x install. For a final release, set the name to "Pitwall", pick the app id and profile, set the version to `3.0.0`, and remove "preview" from the installer names in `electron-builder.config.cjs`, `scripts/package-manifest.mjs`, `scripts/windows-installer-smoke.ps1` and the workflow. Changing the app id or the profile means settings from the preview are not carried over.
+1. **Name and version.** The app still calls itself "Pitwall 3 Preview" (`desktop/app-identity.json`) with version `3.0.0-preview.6`, its own profile folder and its own local address, so it can sit next to a 2.x install. For a final release, set the name to "Pitwall", pick the app id and profile, set the version to `3.0.0`, and remove "preview" from the installer names in `electron-builder.config.cjs`, `scripts/package-manifest.mjs`, `scripts/windows-installer-smoke.ps1` the workflow and `desktop/updates.mjs` together. Changing the app id or the profile means settings from the preview are not carried over.
 2. **Data terms.** Read [DATA_SOURCES.md](DATA_SOURCES.md) again. Two sources are unconfirmed for a public app (RainViewer; MET Norway's wording about direct calls) and both can be settled by asking, which is free. GeoSphere Austria stays off until it has been checked against a live answer.
 3. **Contact in the User-Agent.** The desktop app identifies itself to the weather services with the GitHub repository address. That address must be public and monitored once the app is public, because MET Norway uses it to reach the developer before blocking.
 
@@ -73,4 +79,8 @@ The build is already set up for signing if credentials ever exist: `PITWALL_SIGN
 
 Inside the app: the MIT licence, the third-party notices, Electron's and Chromium's licences, and the data terms, privacy and terms-of-use documents.
 
-There is no update mechanism: the app never contacts a server of its own. Users get a new version by downloading it; the release notes are where to say so.
+## Updating an installation
+
+Install the first updater-enabled build manually. At launch the packaged app checks the newest 100 public GitHub releases. Stable installations accept newer stable versions. Previews also accept newer previews. Android tags and drafts are ignored. Offline or rate-limited checks can be retried from the sidebar.
+
+**Update available** downloads and restarts the installed Windows NSIS app or a signed universal Mac app. If either Mac build is ad-hoc signed, the button opens the DMG in the browser for manual replacement. Windows remains unsigned and relies on GitHub release access controls, HTTPS and the manifest hash. An unpacked Windows build is for testing only. Development and isolated smoke runs skip update checks.

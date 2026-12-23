@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore, useState } from "react";
 import { ChevronDown, Info, Pencil, Plus, Settings } from "lucide-react";
 import { trackGroups } from "../data/built-in-tracks.ts";
 import { formatClock, formatCountdown, formatDayTime } from "../lib/format.ts";
@@ -219,6 +219,7 @@ export function Sidebar({
       </section>
 
       <div className="side-footer">
+        <UpdateButton />
         <button type="button" className="side-button" onClick={onSettings}>
           <Settings size={15} aria-hidden="true" /> Settings
         </button>
@@ -228,4 +229,53 @@ export function Sidebar({
       </div>
     </aside>
   );
+}
+
+declare global {
+  interface Window {
+    pitwallDesktop?: {
+      status: () => string;
+      subscribe: (notify: () => void) => () => void;
+      update: () => void;
+    };
+  }
+}
+const desktop = globalThis.window?.pitwallDesktop;
+const labels: Record<string, string> = {
+  available: "Update available",
+  manual: "Update available (DMG)",
+  downloading: "Downloading update...",
+  restarting: "Restarting...",
+  retry: "Retry update check",
+};
+function UpdateButton() {
+  const status = useSyncExternalStore(
+    desktop?.subscribe ?? noUpdates,
+    desktop?.status ?? idle,
+  );
+  if (!labels[status]) return null;
+  return (
+    <button
+      type="button"
+      className="side-button"
+      aria-live="polite"
+      disabled={status === "downloading" || status === "restarting"}
+      title={
+        status === "manual"
+          ? "Download the Mac installer"
+          : status === "available"
+            ? "Download and restart Pitwall"
+            : labels[status]
+      }
+      onClick={() => desktop?.update()}
+    >
+      {labels[status]}
+    </button>
+  );
+}
+function noUpdates() {
+  return () => {};
+}
+function idle() {
+  return "idle";
 }

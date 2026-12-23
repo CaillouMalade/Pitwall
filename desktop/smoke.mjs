@@ -1,4 +1,5 @@
 import { app } from "electron";
+import electronUpdater from "electron-updater";
 import { writeFile } from "node:fs/promises";
 
 // Invoked only by the explicit local/CI --pitwall-test launch. No renderer API is exposed.
@@ -58,7 +59,7 @@ export async function packagedSmoke(window, origin) {
       providersFailedGracefully: warned,
       historyLoaded: history,
       appearanceRetained: localStorage.getItem('pitwall-theme') === 'dark' && document.documentElement.dataset.theme === 'dark',
-      desktop: window.pitwallDesktop?.isDesktop === true,
+      desktop: window.pitwallDesktop?.isDesktop === true && window.pitwallDesktop.status() === "idle",
       nodeUnavailable: typeof require === 'undefined' && typeof process === 'undefined',
       persisted: !reopen || previous === 'retained',
       origin: location.origin
@@ -69,6 +70,16 @@ export async function packagedSmoke(window, origin) {
     preferences.sandbox &&
     preferences.contextIsolation &&
     !preferences.nodeIntegration;
+  // Instantiate the bundled platform adapter without initiating an update check.
+  if (app.isPackaged && ["win32", "darwin"].includes(process.platform)) {
+    const Adapter =
+      process.platform === "win32"
+        ? electronUpdater.NsisUpdater
+        : electronUpdater.MacUpdater;
+    if (!(electronUpdater.autoUpdater instanceof Adapter))
+      throw new Error("Missing packaged updater");
+    report.updater = Adapter.name;
+  }
   report.packaged = app.isPackaged;
   report.version = app.getVersion();
   report.originMatches = report.origin === origin;

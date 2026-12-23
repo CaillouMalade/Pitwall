@@ -20,11 +20,18 @@ for (const [relative, entry] of Object.entries(lock.packages)) {
   const licenseFiles = (await readdir(directory))
     .filter((name) => /^(licen[cs]e|copying)(\.|$)/i.test(name))
     .sort();
-  if (!licenseFiles.length)
+  if (!licenseFiles.length && identity !== "lazy-val@1.0.5")
     throw new Error(`Missing dependency licence: ${identity}`);
   const licenses = await Promise.all(
     licenseFiles.map((name) => readFile(path.join(directory, name), "utf8")),
   );
+  // lazy-val ships its MIT declaration and author but omits the licence file.
+  if (identity === "lazy-val@1.0.5") {
+    const mit = await readFile(path.join(root, "LICENSE"), "utf8");
+    licenses.push(
+      mit.replace(/^Copyright.*$/m, "Copyright (c) Vladimir Krivosheev"),
+    );
+  }
   sections.push(
     `${identity}\nDeclared licence: ${pkg.license ?? "See licence below"}\nhttps://www.npmjs.com/package/${pkg.name}\n\n${licenses.join("\n\n").trim().replace(/\r\n?/g, "\n")}`,
   );

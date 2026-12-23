@@ -2,6 +2,8 @@
 
 Pitwall collects nothing about you. There is no account, no analytics, no crash reporting, no advertising and no server run by Pitwall. The app works entirely on your computer.
 
+Packaged Windows and Mac builds check GitHub Releases at launch. GitHub receives ordinary network information such as your IP address and may receive an updater identifier. The check sends no tracks or weather settings. Installer downloads start only when you choose the update.
+
 ## What stays on your computer
 
 - The tracks you add (name and coordinates), each track's weekend and the weekend types you save.
@@ -24,7 +26,7 @@ For a track you added, pressing "Get the outline from OpenStreetMap" sends its c
 
 Exporting a CSV file writes it to the folder you choose. It is not sent anywhere.
 
-Nothing else is sent: no name, no identifier for you or your computer, no list of your tracks, no usage data. A service is only asked when you open a track or press Refresh, and a service that does not cover a track's region is not asked at all.
+Weather and map requests include no name, device identifier, list of tracks or usage data. A weather service is only asked when you open a track or press Refresh, and a service that does not cover a track's region is not asked at all.
 
 ## The services
 

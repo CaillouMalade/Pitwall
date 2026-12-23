@@ -1,6 +1,6 @@
 {
   "name": "pitwall-weather",
-  "version": "3.0.0-preview.5",
+  "version": "3.0.0-preview.6",
   "license": "MIT",
   "private": true,
   "description": "Racetrack weather for a race weekend: many forecast sources combined, rain radar and past weather",
@@ -43,11 +43,14 @@
     "@capacitor/share": "8.0.3",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/space-grotesk": "5.3.0",
+    "electron-updater": "6.8.11",
+    "js-yaml": "4.3.3",
     "leaflet": "1.9.4",
     "lucide-react": "1.31.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "recharts": "3.8.0"
+    "recharts": "3.8.0",
+    "semver": "7.8.6"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",

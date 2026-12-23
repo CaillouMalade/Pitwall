@@ -21,10 +21,17 @@ module.exports = {
     output: "release",
     buildResources: "desktop/resources",
   },
-  files: ["**/*", "!node_modules/**"],
+  files: ["**/*"],
   asar: true,
   npmRebuild: false,
-  publish: null,
+  publish: {
+    provider: "github",
+    owner: "CaillouMalade",
+    repo: "Pitwall",
+    channel: require("./package.json").version.includes("-preview.")
+      ? "preview"
+      : "latest",
+  },
   electronFuses: {
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,

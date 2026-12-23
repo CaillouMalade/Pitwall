@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   dialog,
   Menu,
+  ipcMain,
   nativeTheme,
   screen,
   session,
@@ -15,6 +16,11 @@ import { startDesktopServer } from "./server.mjs";
 import { externalLink, isAppPage, isAppDownload } from "./policy.mjs";
 import identity from "./app-identity.json" with { type: "json" };
 
+import metadata from "../package.json" with { type: "json" };
+import { createUpdates } from "./updates.mjs";
+import electronUpdater from "electron-updater";
+
+let updates;
 const root = fileURLToPath(new URL("../", import.meta.url));
 const testing = process.argv.includes("--pitwall-test");
 app.setName(identity.name);
@@ -120,6 +126,10 @@ async function createWindow() {
     },
   });
   const window = mainWindow;
+  if (updates)
+    window.webContents.on("did-finish-load", () =>
+      sendStatus(updates.status()),
+    );
   if (maximized) window.maximize();
   window.on("close", () => {
     if (testing) return;
@@ -176,6 +186,16 @@ async function createWindow() {
     await packagedSmoke(window, server.origin);
     app.quit();
   }
+}
+
+function sendStatus(status) {
+  const contents = mainWindow?.webContents;
+  if (
+    contents &&
+    !contents.isDestroyed() &&
+    isAppPage(contents.getURL(), server.origin)
+  )
+    contents.send("updates:status", status);
 }
 
 async function start() {
@@ -269,7 +289,33 @@ async function start() {
       }
     }
   }
+  if (
+    app.isPackaged &&
+    !testing &&
+    ["win32", "darwin"].includes(process.platform)
+  ) {
+    updates = createUpdates({
+      current: app.getVersion(),
+      platform: process.platform,
+      signedMac: metadata.signedMac,
+      updater:
+        process.platform === "win32" || metadata.signedMac
+          ? electronUpdater.autoUpdater
+          : null,
+      open: (url) => shell.openExternal(url),
+      notify: sendStatus,
+    });
+    ipcMain.on("updates:click", (event) => {
+      if (
+        event.sender === mainWindow?.webContents &&
+        event.senderFrame === event.sender.mainFrame &&
+        isAppPage(event.senderFrame.url, server.origin)
+      )
+        void updates.click();
+    });
+  }
   await createWindow();
+  void updates?.check();
 }
 
 async function fatal(error) {
