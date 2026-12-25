@@ -1,7 +1,7 @@
 ﻿name: Check Pitwall
 on:
   push:
-    branches: [main, "preview/**"]
+    branches: [main, "preview/**", "v3/**"]
   pull_request:
   workflow_dispatch:
 permissions:
