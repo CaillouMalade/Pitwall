@@ -140,7 +140,7 @@ test("a summary counts rain days from 1 mm", () => {
   ]);
   assert.equal(round(summary.averageTemperature!), 19.67);
   assert.equal(summary.rainDays, 2);
-  assert.equal(round(summary.totalRain), 13.7);
+  assert.equal(round(summary.totalRain!), 13.7);
   assert.equal(summary.days, 4);
   assert.equal(summary.strongestWind, 9);
   assert.equal(
@@ -152,10 +152,11 @@ test("a summary counts rain days from 1 mm", () => {
 test("a summary without values says so", () => {
   const summary = summarise("x", "X", [daily("2026-11-13", null, null)]);
   assert.equal(summary.averageTemperature, null);
-  assert.equal(summary.totalRain, 0);
+  assert.equal(summary.totalRain, null);
+  assert.equal(summary.daysWithRainValue, 0);
   assert.equal(summary.rainDays, 0);
   assert.equal(summary.strongestWind, null);
-  assert.match(String(summary), /no temperature/);
+  assert.match(String(summary), /no temperature, no rain value over 1 days/);
 });
 
 test("tracks are ranked wettest first, keeping the order of a tie", () => {
@@ -167,6 +168,26 @@ test("tracks are ranked wettest first, keeping the order of a tie", () => {
   assert.deepEqual(
     summaries.map((summary) => summary.track),
     ["B", "A", "C"],
+  );
+});
+
+test("a track without rain values is ranked last, below a dry one", () => {
+  const summaries = rankByRain([
+    summarise("a", "Unknown", [daily("2026-11-13", null)]),
+    summarise("b", "Dry", [daily("2026-11-13", 0)]),
+    summarise("c", "Wet", [daily("2026-11-13", 3), daily("2026-11-14", null)]),
+  ]);
+  assert.deepEqual(
+    summaries.map((summary) => [
+      summary.track,
+      summary.totalRain,
+      summary.daysWithRainValue,
+    ]),
+    [
+      ["Wet", 3, 1],
+      ["Dry", 0, 1],
+      ["Unknown", null, 0],
+    ],
   );
 });
 
@@ -243,12 +264,12 @@ test("a logged day's summary", () => {
   const summary = summarise("imola", "Imola", observedDays(sample(), "imola"));
   assert.equal(summary.averageTemperature, 9.03);
   assert.equal(summary.rainDays, 1);
-  assert.equal(round(summary.totalRain), 10.32);
+  assert.equal(round(summary.totalRain!), 10.32);
   assert.equal(summary.days, 1);
   assert.equal(summary.strongestWind, null);
 });
 
-test("missing rain in the log becomes 0 mm", () => {
+test("an empty rain cell in the log is a dry reading", () => {
   const log = sample().map((row) =>
     row.trackId === "imola" ? { ...row, rain: null } : row,
   );

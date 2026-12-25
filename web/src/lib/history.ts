@@ -149,7 +149,8 @@ export function observedDays(
       const min = temperatures.length ? Math.min(...temperatures) : null;
       const max = temperatures.length ? Math.max(...temperatures) : null;
       // The logger records a rolling one-hour total every 30 minutes, so the
-      // daily rain is the day's mean × 24. A missing value counts as 0 mm.
+      // daily rain is the day's mean × 24. An empty cell counts as 0 mm: the
+      // service left the value out when it had no rain, and never wrote a 0.
       const rain = mean(rows.map((row) => row.rain ?? 0))! * 24;
       return {
         day,
@@ -180,8 +181,11 @@ export class TrackSummary {
     readonly track: string,
     readonly averageTemperature: number | null,
     readonly rainDays: number,
-    readonly totalRain: number,
+    /** Over the days with a rain value; null when none has one. */
+    readonly totalRain: number | null,
     readonly days: number,
+    /** How many of the days have a rain value. */
+    readonly daysWithRainValue: number,
     /** In m/s; null when no day has a wind value. */
     readonly strongestWind: number | null,
   ) {}
@@ -191,7 +195,11 @@ export class TrackSummary {
       this.averageTemperature === null
         ? "no temperature"
         : `average ${this.averageTemperature.toFixed(1)} °C`;
-    return `${this.track}: ${average}, ${this.rainDays} rain days, ${this.totalRain.toFixed(1)} mm total rain over ${this.days} days.`;
+    const rain =
+      this.totalRain === null
+        ? "no rain value"
+        : `${this.rainDays} rain days, ${this.totalRain.toFixed(1)} mm total rain`;
+    return `${this.track}: ${average}, ${rain} over ${this.days} days.`;
   }
 }
 
@@ -210,15 +218,21 @@ export function summarise(
     track,
     mean(numbers(days.map((day) => day.temperatureMean))),
     rains.filter((rain) => rain >= RAIN_DAY_MM).length,
-    rains.reduce((sum, rain) => sum + rain, 0),
+    rains.length ? rains.reduce((sum, rain) => sum + rain, 0) : null,
     days.length,
+    rains.length,
     winds.length ? Math.max(...winds) : null,
   );
 }
 
-/** Wettest first. A stable sort keeps the given order for the same rain. */
+/**
+ * Wettest first; a track without any rain value comes last, not as a dry one.
+ * A stable sort keeps the given order for the same rain.
+ */
 export function rankByRain(summaries: readonly TrackSummary[]): TrackSummary[] {
-  return [...summaries].sort((a, b) => b.totalRain - a.totalRain);
+  return [...summaries].sort(
+    (a, b) => (b.totalRain ?? -1) - (a.totalRain ?? -1),
+  );
 }
 
 /** The days every one of the histories has, oldest first, so tracks are compared fairly. */
@@ -246,9 +260,14 @@ export interface Climate {
   /** How many days went into it, and over how many years. */
   days: number;
   years: number;
-  /** Share of the days with at least RAIN_DAY_MM, from 0 to 1. */
+  /** How many of the days have a rain value. */
+  daysWithRainValue: number;
+  /** Share of those days with at least RAIN_DAY_MM, from 0 to 1. */
   rainShare: number | null;
-  /** Share of the years with at least one such day in the dates. */
+  /**
+   * Share of the years with at least one such day in the dates. A year that
+   * misses a day's rain counts only when another day was wet.
+   */
   wetYearShare: number | null;
   /** The middle 80% of the daily highs and lows: [10th, median, 90th]. */
   high: [number, number, number] | null;
@@ -271,14 +290,24 @@ function spread(values: number[]): [number, number, number] | null {
   return [at(0.1), at(0.5), at(0.9)];
 }
 
-/** Summarise the same dates over several years. */
+/**
+ * Summarise the same dates over several years, each with `length` days when it
+ * is complete.
+ */
 export function climate(
   years: readonly { year: number; days: readonly DailyWeather[] }[],
+  length = 1,
 ): Climate {
   const days = years.flatMap((year) => year.days);
   const rains = days.filter((day) => day.rain !== null);
-  const withRain = years.filter((year) =>
-    year.days.some((day) => day.rain !== null),
+  const isWet = (day: DailyWeather) =>
+    day.rain !== null && day.rain >= RAIN_DAY_MM;
+  // A year with a day missing can be called wet, but never dry.
+  const withRain = years.filter(
+    (year) =>
+      year.days.some(isWet) ||
+      (year.days.length >= length &&
+        year.days.every((day) => day.rain !== null)),
   );
   let wettest: Climate["wettest"] = null;
   for (const day of rains)
@@ -287,13 +316,13 @@ export function climate(
   return {
     days: days.length,
     years: years.length,
+    daysWithRainValue: rains.length,
     rainShare: rains.length
       ? rains.filter((day) => day.rain! >= RAIN_DAY_MM).length / rains.length
       : null,
     wetYearShare: withRain.length
-      ? withRain.filter((year) =>
-          year.days.some((day) => (day.rain ?? 0) >= RAIN_DAY_MM),
-        ).length / withRain.length
+      ? withRain.filter((year) => year.days.some(isWet)).length /
+        withRain.length
       : null,
     high: spread(numbers(days.map((day) => day.temperatureMax))),
     low: spread(numbers(days.map((day) => day.temperatureMin))),
@@ -302,10 +331,15 @@ export function climate(
   };
 }
 
-/** Hours as days on a zone's calendar, for a chart of a long range. */
+/**
+ * Hours as days on a zone's calendar, for a chart of a long range. A day has a
+ * rain total only when all its hours have a value: a partial sum would look too
+ * dry. `hoursIn` says how many hours a day has: 23 or 25 when the clocks change.
+ */
 export function hoursToDays(
   hours: readonly HourlyWeather[],
   dayOf: (time: number) => string,
+  hoursIn: (day: string) => number,
 ): DailyWeather[] {
   const byDay = new Map<string, HourlyWeather[]>();
   for (const hour of hours) {
@@ -324,7 +358,10 @@ export function hoursToDays(
       temperatureMin: min,
       temperatureMax: max,
       temperatureMean: mean(temperatures),
-      rain: rains.length ? rains.reduce((sum, rain) => sum + rain, 0) : null,
+      rain:
+        rains.length > 0 && rains.length >= hoursIn(day)
+          ? rains.reduce((sum, rain) => sum + rain, 0)
+          : null,
       temperatureRange: min === null || max === null ? null : max - min,
       windMax: winds.length ? Math.max(...winds) : null,
       gustMax: gusts.length ? Math.max(...gusts) : null,

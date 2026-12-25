@@ -14,6 +14,7 @@ import {
   validateLocation,
   type Location,
 } from "./providers/read.ts";
+import { HOUR } from "./windows.ts";
 import { addDays, localDay, zonedTime } from "./zone.ts";
 
 export const HISTORY_PERIODS = [14, 30, 90] as const;
@@ -140,16 +141,22 @@ export async function fetchHours(
     const winds = series("wind_speed_10m");
     const directions = series("wind_direction_10m");
     const gusts = series("wind_gusts_10m");
-    return list(hourly.time).map((value, i): HourlyWeather => ({
-      // The archive's value at 03:00 covers the hour before it; an hour is
-      // named here by its start, like the forecasts.
-      time: time(value, true) - 3_600_000,
-      temperature: temperatures[i] ?? null,
-      rain: rains[i] ?? null,
-      windSpeed: winds[i] ?? null,
-      windDeg: directions[i] ?? null,
-      gust: gusts[i] ?? null,
-    }));
+    const times = list(hourly.time).map((value) => time(value, true));
+    // An hour is named by its start, like the forecasts. Temperature and wind at
+    // 03:00 are the values at that moment, so they belong to the hour from 03:00.
+    // Rain and gusts at 03:00 cover the hour before it: they belong to 02:00.
+    const after = new Map(times.map((at, i) => [at - HOUR, i]));
+    return times.map((at, i): HourlyWeather => {
+      const next = after.get(at);
+      return {
+        time: at,
+        temperature: temperatures[i] ?? null,
+        rain: next === undefined ? null : (rains[next] ?? null),
+        windSpeed: winds[i] ?? null,
+        windDeg: directions[i] ?? null,
+        gust: next === undefined ? null : (gusts[next] ?? null),
+      };
+    });
   });
   return rows.filter(
     (row) =>
@@ -159,7 +166,46 @@ export async function fetchHours(
   );
 }
 
+/** How many earlier years "These dates" looks at. */
+export const SAME_DATES_YEARS = 20;
+/** Days shown around the weekend: two before and two after. */
+export const DAYS_AROUND = 2;
+
+export interface SameDatesPlan {
+  /** The first day shown, before the weekend, as "2026-12-30". */
+  first: string;
+  length: number;
+  /** The years the days start in, oldest first. */
+  years: number[];
+  /** True when the days run over the New Year, so each belongs to two years. */
+  crossesYear: boolean;
+}
+
+/**
+ * Which days to look up for a weekend, in the 20 years before it. The years
+ * count from the first day shown, not from the weekend: around 1 January those
+ * days start in December of the year before.
+ */
+export function sameDatesPlan(
+  weekendDay: string,
+  weekendDays: number,
+): SameDatesPlan {
+  const first = addDays(weekendDay, -DAYS_AROUND);
+  const length = weekendDays + 2 * DAYS_AROUND;
+  const year = Number(first.slice(0, 4));
+  return {
+    first,
+    length,
+    years: Array.from(
+      { length: SAME_DATES_YEARS },
+      (_, i) => year - SAME_DATES_YEARS + i,
+    ),
+    crossesYear: addDays(first, length - 1).slice(0, 4) !== first.slice(0, 4),
+  };
+}
+
 export interface YearDays {
+  /** The year the days start in. */
   year: number;
   days: DailyWeather[];
 }

@@ -15,6 +15,8 @@ import {
   fetchDays,
   fetchHours,
   fetchSameDates,
+  SAME_DATES_YEARS,
+  sameDatesPlan,
 } from "../web/src/lib/history-source.ts";
 import {
   climate,
@@ -33,7 +35,16 @@ const imperial = unitFormat({ temperature: "f", wind: "mph" });
 // Hours
 
 /** 72 hours from 19 November 00:00 UTC, as the archive sends them. */
-function hourlyAnswer() {
+function hourlyAnswer(): {
+  hourly: { time: string[] } & Record<
+    | "temperature_2m"
+    | "precipitation"
+    | "wind_speed_10m"
+    | "wind_direction_10m"
+    | "wind_gusts_10m",
+    (number | null)[]
+  >;
+} {
   const first = utc(2026, 11, 19);
   const time = Array.from({ length: 72 }, (_, i) =>
     new Date(first + i * HOUR).toISOString().slice(0, 16),
@@ -68,12 +79,95 @@ test("hours are asked a day wider in UTC, then cut to the track's days", async (
   assert.equal(hours.length, 24);
   assert.equal(hours[0].time, utc(2026, 11, 19, 23));
   assert.equal(hours.at(-1)!.time, utc(2026, 11, 20, 22));
-  // The archive's value at 00:00 covers the hour before: it is the hour from 23:00.
-  assert.equal(hours[0].temperature, 24);
+  // Temperature and wind are the values at the hour itself (the 23rd of the
+  // answer); only rain and gusts cover the hour before their time.
+  assert.equal(hours[0].temperature, 23);
   // 2.5 mm stamped 06:00 fell from 05:00 to 06:00 UTC.
   const wet = hours.find((hour) => hour.rain === 2.5)!;
   assert.equal(wet.time, utc(2026, 11, 20, 5));
   assert.deepEqual([wet.windSpeed, wet.windDeg, wet.gust], [4, 270, 9]);
+});
+
+test("each archive value belongs to the hour it covers", async () => {
+  const answer = hourlyAnswer();
+  answer.hourly.wind_speed_10m = answer.hourly.time.map((_, i) => 100 + i);
+  answer.hourly.wind_direction_10m = answer.hourly.time.map((_, i) => i);
+  answer.hourly.wind_gusts_10m = answer.hourly.time.map((_, i) => 200 + i);
+  answer.hourly.precipitation = answer.hourly.time.map((_, i) => i / 10);
+  const [hour] = await fetchHours(
+    SPA,
+    "2026-11-20",
+    "2026-11-20",
+    "UTC",
+    fakeFetch(json(answer)),
+  );
+  // 20 November 00:00 is the 24th value; its rain and gust are stamped 01:00.
+  assert.deepEqual(hour, {
+    time: utc(2026, 11, 20),
+    temperature: 24,
+    windSpeed: 124,
+    windDeg: 24,
+    rain: 2.5,
+    gust: 225,
+  });
+});
+
+test("an hour whose rain the archive has not sent yet stays unknown", async () => {
+  const answer = hourlyAnswer();
+  // The answer stops at 20 November 12:00: that hour's rain would be at 13:00.
+  for (const values of Object.values(answer.hourly)) values.length = 37;
+  const hours = await fetchHours(
+    SPA,
+    "2026-11-20",
+    "2026-11-20",
+    "UTC",
+    fakeFetch(json(answer)),
+  );
+  assert.equal(hours.length, 13);
+  assert.equal(hours.at(-1)!.temperature, 36);
+  assert.equal(hours.at(-1)!.rain, null);
+  assert.equal(hours.at(-1)!.gust, null);
+  assert.equal(hours.at(-2)!.rain, 0);
+});
+
+test("the same dates around New Year", () => {
+  const plan = (day: string, days = 3) => {
+    const { first, length, years, crossesYear } = sameDatesPlan(day, days);
+    return [first, length, years[0], years.at(-1), crossesYear];
+  };
+  assert.deepEqual(plan("2026-11-18"), ["2026-11-16", 7, 2006, 2025, false]);
+  // A weekend from 1 January: the days shown start in December, so the last
+  // earlier New Year is 2025 to 2026, not the weekend itself.
+  assert.deepEqual(plan("2027-01-01"), ["2026-12-30", 7, 2006, 2025, true]);
+  assert.deepEqual(plan("2027-01-02"), ["2026-12-31", 7, 2006, 2025, true]);
+  assert.deepEqual(plan("2027-01-03"), ["2027-01-01", 7, 2007, 2026, false]);
+  assert.deepEqual(plan("2026-12-30"), ["2026-12-28", 7, 2006, 2025, true]);
+  assert.deepEqual(plan("2026-12-27"), ["2026-12-25", 7, 2006, 2025, false]);
+  assert.equal(sameDatesPlan("2027-01-01", 3).years.length, SAME_DATES_YEARS);
+});
+
+test("a New Year weekend asks for past days only, each in its own year", async () => {
+  const fetch = fakeFetch((address) => {
+    const { searchParams } = new globalThis.URL(address);
+    return json(dailyAnswer([searchParams.get("start_date")!], [0]));
+  });
+  const { first, length, years } = sameDatesPlan("2027-01-01", 3);
+  await fetchSameDates(
+    SPA,
+    first.slice(5),
+    length,
+    years.slice(-2),
+    "UTC",
+    fetch,
+  );
+  const asked = fetch.calls.map((call) => {
+    const { searchParams } = new globalThis.URL(call.url);
+    return [searchParams.get("start_date"), searchParams.get("end_date")];
+  });
+  assert.deepEqual(asked.sort(), [
+    ["2024-12-30", "2025-01-05"],
+    ["2025-12-30", "2026-01-05"],
+  ]);
 });
 
 test("hours that cannot be read, or a bad place", async () => {
@@ -133,7 +227,9 @@ test("hours become days on the track's calendar", () => {
       gust: null,
     },
   ];
-  const days = hoursToDays(hours, (time) => localDay(time, "Europe/Brussels"));
+  const dayOf = (time: number) => localDay(time, "Europe/Brussels");
+  // As if a day had 2 hours: the 20th misses one, so it has no total.
+  const days = hoursToDays(hours, dayOf, () => 2);
   assert.deepEqual(
     days.map((day) => day.day),
     ["2026-11-19", "2026-11-20"],
@@ -143,12 +239,17 @@ test("hours become days on the track's calendar", () => {
     temperatureMin: 2,
     temperatureMax: 6,
     temperatureMean: 4,
-    rain: 0.5,
+    rain: null,
     temperatureRange: 4,
     windMax: 7,
     gustMax: 11,
     windFrom: null,
   });
+  // With all of a day's hours there is one, also when it is 0 mm.
+  const whole = hours.map((hour) => ({ ...hour, rain: hour.rain ?? 0 }));
+  assert.equal(hoursToDays(whole, dayOf, () => 2)[1].rain, 0.5);
+  const dry = hours.map((hour) => ({ ...hour, rain: 0 }));
+  assert.equal(hoursToDays(dry, dayOf, () => 2)[1].rain, 0);
 });
 
 // Days, and the same dates over the years
@@ -280,6 +381,7 @@ test("what is normal for the dates", () => {
   ]);
   assert.equal(normal.days, 6);
   assert.equal(normal.years, 3);
+  assert.equal(normal.daysWithRainValue, 5);
   // 2 of the 5 days with a rain value reached 1 mm.
   assert.equal(normal.rainShare, 0.4);
   // 2 of the 3 weekends had such a day.
@@ -295,6 +397,17 @@ test("what is normal for the dates", () => {
 });
 
 test("nothing known is not zero", () => {
+  // A year that misses a day cannot be called dry: 2025 is left out here.
+  const partial = climate(
+    [
+      { year: 2024, days: [day("2024-11-20", 0), day("2024-11-21", 0)] },
+      { year: 2025, days: [day("2025-11-20", 0), day("2025-11-21", null)] },
+      { year: 2026, days: [day("2026-11-20", 4)] },
+    ],
+    2,
+  );
+  assert.equal(partial.wetYearShare, 0.5);
+
   const nothing = climate([]);
   assert.equal(nothing.rainShare, null);
   assert.equal(nothing.wetYearShare, null);

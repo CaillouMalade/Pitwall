@@ -9,9 +9,11 @@ import {
   formatValue,
 } from "../lib/format.ts";
 import {
+  DAYS_AROUND,
   FIRST_DAY,
   HISTORY_PERIODS,
   MAX_RANGE_DAYS,
+  sameDatesPlan,
   type HistoryPeriod,
   type YearDays,
 } from "../lib/history-source.ts";
@@ -23,6 +25,7 @@ import {
   summarise,
   type DailyWeather,
   type HistoryOrigin,
+  type TrackSummary,
 } from "../lib/history.ts";
 import { userMessage } from "../lib/http.ts";
 import { parseDay, WEEKEND_DAYS } from "../lib/sessions.ts";
@@ -35,7 +38,7 @@ import {
   useOnline,
   useSameDates,
 } from "../lib/use-data.ts";
-import { DAY } from "../lib/windows.ts";
+import { DAY, HOUR } from "../lib/windows.ts";
 import { addDays, localDay, trackZone, zonedTime } from "../lib/zone.ts";
 import { ChartGroup } from "./ForecastCharts.tsx";
 import { DailyCharts, HourlyCharts } from "./HistoryCharts.tsx";
@@ -139,10 +142,7 @@ const VIEWS = [
   { value: "range", label: "Pick dates" },
 ] as const;
 
-/** How many earlier years "These dates" looks at. */
-const YEARS = 20;
-/** Days shown around the weekend: two before, the three days, two after. */
-const AROUND = 2;
+const AROUND = DAYS_AROUND;
 
 export function HistoryPage({
   track,
@@ -195,6 +195,15 @@ export function HistoryPage({
   );
 }
 
+/** The detail under a rain total, or what is missing from it. */
+function rainDaysText(summary: TrackSummary, complete: string): string {
+  const { days, daysWithRainValue: known } = summary;
+  if (known === days) return complete;
+  return known === 0
+    ? "No rain value"
+    : `over ${known} of ${days} days; the others have no complete rain value`;
+}
+
 const share = (value: number | null) =>
   value === null ? "–" : `${Math.round(value * 100)}%`;
 
@@ -220,10 +229,15 @@ function SameDates({
 }) {
   const format = useFormat();
   const online = useOnline();
-  const first = addDays(weekendDay, -AROUND);
-  const length = WEEKEND_DAYS + 2 * AROUND;
-  const year = Number(weekendDay.slice(0, 4));
-  const years = Array.from({ length: YEARS }, (_, i) => year - YEARS + i);
+  const { first, length, years, crossesYear } = sameDatesPlan(
+    weekendDay,
+    WEEKEND_DAYS,
+  );
+  // Days that run over the New Year belong to two years: "2025/26".
+  const yearName = (year: number) =>
+    crossesYear
+      ? `${year}/${String((year + 1) % 100).padStart(2, "0")}`
+      : String(year);
   const result = useSameDates(track, first.slice(5), length, years);
 
   if (result.state === "loading")
@@ -263,7 +277,7 @@ function SameDates({
     year: item.year,
     days: known(item.days.slice(AROUND, AROUND + WEEKEND_DAYS)),
   }));
-  const normal = climate(weekendOnly);
+  const normal = climate(weekendOnly, WEEKEND_DAYS);
   const columns = Array.from({ length }, (_, i) => addDays(first, i));
   const spread = (
     values: [number, number, number] | null,
@@ -274,7 +288,7 @@ function SameDates({
   return (
     <>
       <Card
-        title={`${span}, ${found.at(-1)!.year} to ${found[0].year}`}
+        title={`${span}, ${yearName(found.at(-1)!.year)} to ${yearName(found[0].year)}`}
         aside={
           <ExportButton
             title="One row per day and year"
@@ -282,7 +296,7 @@ function SameDates({
               name: csvName(
                 track.name,
                 `${found.at(-1)!.year}-${first.slice(5)}`,
-                `${found[0].year}-${addDays(first, length - 1).slice(5)}`,
+                `${found[0].year + (crossesYear ? 1 : 0)}-${addDays(first, length - 1).slice(5)}`,
                 "daily",
               ),
               text: dailyCsv(
@@ -305,7 +319,7 @@ function SameDates({
             tone="rain"
             label="Days with rain"
             value={share(normal.rainShare)}
-            detail={`${RAIN_DAY_MM} mm or more, over ${normal.days} days`}
+            detail={`${RAIN_DAY_MM} mm or more, over ${normal.daysWithRainValue} days`}
           />
           <Stat
             tone="rain"
@@ -403,7 +417,7 @@ function SameDates({
                   .filter((value): value is number => value !== null);
                 return (
                   <tr key={item.year}>
-                    <th scope="row">{item.year}</th>
+                    <th scope="row">{yearName(item.year)}</th>
                     {columns.map((_, i) => {
                       const day = item.days[i];
                       return (
@@ -539,12 +553,16 @@ function Recent({
             tone="rain"
             label="Total rain"
             value={formatValue(summary.totalRain, "mm")}
-            detail={`over ${summary.days} days`}
+            detail={rainDaysText(summary, `over ${summary.days} days`)}
           />
           <Stat
             tone="rain"
             label="Rain days"
-            value={`${summary.rainDays} of ${summary.days}`}
+            value={
+              summary.daysWithRainValue
+                ? `${summary.rainDays} of ${summary.daysWithRainValue}`
+                : "–"
+            }
             detail={`${RAIN_DAY_MM} mm or more`}
           />
           <Stat
@@ -671,7 +689,12 @@ function Range({
         <Empty>The archive has nothing for these days.</Empty>
       </>
     );
-  const days = hoursToDays(hours, (time) => localDay(time, zone));
+  const days = hoursToDays(
+    hours,
+    (time) => localDay(time, zone),
+    (day) =>
+      (zonedTime(addDays(day, 1), 0, zone) - zonedTime(day, 0, zone)) / HOUR,
+  );
   const summary = summarise(track.id, track.name, days);
   return (
     <>
@@ -682,7 +705,10 @@ function Range({
             tone="rain"
             label="Total rain"
             value={formatValue(summary.totalRain, "mm")}
-            detail={`${summary.rainDays} of ${summary.days} days with ${RAIN_DAY_MM} mm or more`}
+            detail={rainDaysText(
+              summary,
+              `${summary.rainDays} of ${summary.days} days with ${RAIN_DAY_MM} mm or more`,
+            )}
           />
           <Stat
             tone="temp"

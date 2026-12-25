@@ -292,7 +292,9 @@ function ComparisonResults({
             title="Rain days"
             unit="days"
             digits={0}
-            items={bars((item) => item.summary.rainDays)}
+            items={bars((item) =>
+              item.summary.daysWithRainValue ? item.summary.rainDays : null,
+            )}
           />
           <RankBars
             title="Average temperature"
