@@ -89,6 +89,79 @@ test("a dry session has an outlook, but no alert", async ({ page }) => {
   ).toHaveText("Most centres stay dry");
 });
 
+test("the strategy timeline: when rain may start, and the maps' hour", async ({
+  page,
+}) => {
+  await setWeekend(page, "2026-11-18", RACE);
+  await page.goto("/");
+  await openPage(page, "Session dashboard");
+  await expect(
+    page
+      .getByRole("region", { name: "Rain outlook" })
+      .getByText(/^May start between 13:00 and 14:00 \(\d centres\)$/),
+  ).toBeVisible();
+
+  const timeline = page.getByRole("region", { name: "Strategy timeline" });
+  const row = (name: string) =>
+    timeline
+      .getByRole("row")
+      .filter({ has: page.getByRole("rowheader", { name, exact: true }) });
+  // 3 hours before the race, its 3 hours, 3 after.
+  await expect(timeline.getByRole("columnheader")).toHaveCount(10);
+  await expect(row("Plan").getByRole("cell", { name: "Race" })).toHaveAttribute(
+    "colspan",
+    "3",
+  );
+  await expect(row("Centres expecting rain").getByRole("cell")).toHaveText([
+    ...Array(4).fill("0 of 9"),
+    ...Array(5).fill("5 of 9"),
+  ]);
+  await expect(row("Rain start").getByText("May start")).toBeVisible();
+
+  // An hour moves the maps, and the maps' slider moves the hour.
+  const slider = page.getByRole("slider", { name: "Time shown on the maps" });
+  const hour = (clock: string) =>
+    timeline.getByRole("button", { name: `${clock}, show on the maps` });
+  await expect(hour("12:00")).toHaveAttribute("aria-pressed", "true");
+  await hour("13:00").click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "13:00");
+  await page.keyboard.press("ArrowRight");
+  await expect(hour("14:00")).toBeFocused();
+  await expect(slider).toHaveAttribute("aria-valuetext", "14:00");
+  await page.keyboard.press("Home");
+  await expect(hour("11:00")).toHaveAttribute("aria-pressed", "true");
+  await slider.focus();
+  await page.keyboard.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "16:00");
+  await expect(hour("16:00")).toHaveAttribute("aria-pressed", "true");
+  // The maps do not reach 3 hours before.
+  await expect(hour("09:00")).toHaveCount(0);
+});
+
+test("a long timeline scrolls in its card, not the page", async ({ page }) => {
+  await setWeekend(page, "2026-11-18", [
+    { name: "24 hours", day: 0, time: "12:00", minutes: 24 * 60 },
+  ]);
+  await page.goto("/");
+  await openPage(page, "Session dashboard");
+  const timeline = page.getByRole("region", { name: "Strategy timeline" });
+  await expect(timeline.getByRole("columnheader")).toHaveCount(31);
+  const over = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  expect(await over()).toBeLessThanOrEqual(0);
+  // The names of the rows stay in view.
+  const wrap = timeline.locator(".table-wrap");
+  await wrap.scrollIntoViewIfNeeded();
+  await wrap.evaluate((element) => (element.scrollLeft = 400));
+  await expect(
+    timeline.getByRole("rowheader", { name: "Temperature" }),
+  ).toBeInViewport();
+});
+
 test("an open page lets its forecast age, without asking again", async ({
   page,
   services,
@@ -126,6 +199,11 @@ test("an open page lets its forecast age, without asking again", async ({
   await expect(
     page.getByRole("region", { name: "Rain outlook" }).getByRole("status"),
   ).toHaveText("Forecast too old for a rain alert");
+  const timeline = page.getByRole("region", { name: "Strategy timeline" });
+  await expect(timeline.getByText("FP1")).toBeVisible();
+  await expect(
+    timeline.getByRole("rowheader", { name: "Centres expecting rain" }),
+  ).toHaveCount(0);
 });
 
 test("missing rain is not a dry weekend", async ({ page, services }) => {

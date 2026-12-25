@@ -27,6 +27,12 @@ import {
   rainVotes,
   type RainVotes,
 } from "../web/src/lib/stats.ts";
+import {
+  arrivalRuns,
+  isWindShift,
+  planRuns,
+  strategyHours,
+} from "../web/src/lib/strategy.ts";
 import type { ForecastPoint } from "../web/src/lib/types.ts";
 import { ELAPSED_HOURS, withElapsedHours } from "../web/src/lib/windows.ts";
 import { utc } from "./helpers.ts";
@@ -469,4 +475,80 @@ test("a period names its days, and its zones when the clocks change", () => {
     betweenText(spring, spring + HOUR, spring, "America/New_York"),
     /^01:00 \S+ and 03:00 \S+$/,
   );
+});
+
+// The timeline
+
+test("the timeline has every hour, with or without a forecast", () => {
+  const session = { start: START + HOUR / 2, end: START + 1.75 * HOUR };
+  const hours = strategyHours(
+    HOURLY.flatMap((source) => rain(source, [0, 1])),
+    session,
+    centreOf,
+  );
+  // 3 hours before the hour it starts in, 3 after the hour it ends in.
+  assert.equal(hours[0].time, START - 3 * HOUR);
+  assert.equal(hours.at(-1)!.time, START + 4 * HOUR);
+  assert.equal(hours.length, 8);
+  // No forecast is no value, not 0 mm.
+  assert.equal(hours[0].window.rain.value, null);
+  assert.equal(hours[0].window.rainVoters, 0);
+  assert.equal(hours[3].window.rain.value, 0);
+  assert.equal(hours[4].window.rainVotes, 6);
+  // A 24-hour race.
+  assert.equal(
+    strategyHours([], { start: START, end: START + 24 * HOUR }, centreOf)
+      .length,
+    30,
+  );
+});
+
+test("the plan and the arrival as wide cells", () => {
+  const hours = Array.from({ length: 5 }, (_, i) => ({
+    time: START + i * HOUR,
+  }));
+  assert.deepEqual(
+    planRuns(hours, [
+      { name: "FP1", start: START + HOUR, end: START + 2.5 * HOUR },
+      { name: "FP2", start: START + 2.5 * HOUR, end: START + 4 * HOUR },
+    ]),
+    [
+      { label: "", hours: 1 },
+      { label: "FP1", hours: 1 },
+      { label: "FP1 / FP2", hours: 1 },
+      { label: "FP2", hours: 1 },
+      { label: "", hours: 1 },
+    ],
+  );
+  assert.deepEqual(
+    arrivalRuns(hours, {
+      from: START + HOUR,
+      to: START + 3 * HOUR,
+      centres: 3,
+    }),
+    [
+      { label: "", hours: 1 },
+      { label: "May start", hours: 2 },
+      { label: "", hours: 2 },
+    ],
+  );
+});
+
+test("a wind shift needs 90° and most of three centres on both sides", () => {
+  const vote = (
+    sector: "N" | "NW" | "W" | "SW" | "E",
+    agreeing = 3,
+    of = 3,
+  ) => ({
+    sector,
+    agreeing,
+    of,
+  });
+  assert.equal(isWindShift(vote("SW"), vote("NW")), true);
+  assert.equal(isWindShift(vote("N"), vote("W")), true);
+  assert.equal(isWindShift(vote("NW"), vote("N")), false);
+  assert.equal(isWindShift(vote("SW"), vote("SW")), false);
+  assert.equal(isWindShift(vote("SW", 1), vote("NW")), false);
+  assert.equal(isWindShift(vote("SW", 2, 2), vote("NW", 2, 2)), false);
+  assert.equal(isWindShift(null, vote("E")), false);
 });

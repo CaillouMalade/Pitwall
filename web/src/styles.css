@@ -2199,6 +2199,125 @@ input[type="range"] {
 
 /* Strategy timeline */
 
+.strategy-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.strategy-table th,
+.strategy-table td {
+  padding: 6px 8px;
+  text-align: center;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.strategy-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* The names stay in view while the hours scroll under them. */
+.strategy-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 116px;
+  text-align: left;
+  white-space: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface-solid);
+}
+
+.strategy-table thead th {
+  vertical-align: bottom;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.strategy-day {
+  display: block;
+  font-size: 11.5px;
+}
+
+.strategy-table button,
+.strategy-hour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.strategy-table button {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.strategy-table button:hover {
+  background: var(--hover);
+}
+
+.strategy-table button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--text-2);
+}
+
+.strategy-table .wet {
+  font-weight: 600;
+  color: var(--rain);
+}
+
+.strategy-plan span,
+.strategy-rain span {
+  display: block;
+  padding: 3px 8px;
+  font-weight: 600;
+  border-radius: 7px;
+}
+
+.strategy-plan span {
+  background: var(--selected);
+}
+
+.strategy-rain span {
+  background: color-mix(in oklab, var(--rain) 22%, transparent);
+  border: 1px dashed var(--rain);
+}
+
+/* A long note reads from the left edge, also when the hours do not fit. */
+.strategy-table .strategy-note {
+  text-align: left;
+}
+
+.strategy-note span {
+  position: sticky;
+  left: 126px;
+}
+
+.strategy-shift {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* An ageing forecast is hatched; the card above says how old it is. */
+.strategy.stale tbody tr + tr td {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 7px,
+    var(--hover) 7px 9px
+  );
+}
+
 /* Tables */
 
 .table-wrap {

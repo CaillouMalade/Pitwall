@@ -34,6 +34,7 @@ import {
   type Confidence,
   type Estimate,
 } from "../lib/stats.ts";
+import { strategyHours } from "../lib/strategy.ts";
 import type { ForecastPoint, Track } from "../lib/types.ts";
 import { bandClass } from "../lib/weather-mood.ts";
 import { useForecast, useRadar, useRainGrid } from "../lib/use-data.ts";
@@ -49,6 +50,7 @@ import {
 } from "./ForecastCharts.tsx";
 import { RainMap, type RainMode } from "./Maps.tsx";
 import { AgeNotice, RainOutlookCard } from "./RainOutlook.tsx";
+import { StrategyTimeline } from "./StrategyTimeline.tsx";
 import {
   Card,
   ConfidenceBadge,
@@ -240,6 +242,11 @@ function SessionView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [points, session, current, underWay, fetchedAt, age, centre],
   );
+  const hours = useMemo(
+    () => strategyHours(points, session, centre),
+    [points, session, centre],
+  );
+
   // The timeline: from an hour before to an hour after, in 15-minute steps.
   const first = Math.floor((session.start - BUFFER) / QUARTER) * QUARTER;
   const last = Math.ceil((session.end + BUFFER) / QUARTER) * QUARTER;
@@ -249,6 +256,13 @@ function SessionView({
   );
   const [playing, setPlaying] = useState(false);
   const at = first + step * QUARTER;
+  const showHour = useCallback(
+    (hour: number) => {
+      setPlaying(false);
+      setStep(Math.max(0, Math.round((hour - first) / QUARTER)));
+    },
+    [first],
+  );
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(
@@ -381,6 +395,18 @@ function SessionView({
       </Card>
 
       {outlook && <RainOutlookCard outlook={outlook} now={now} zone={zone} />}
+      <StrategyTimeline
+        hours={hours}
+        sessions={sessions}
+        outlook={outlook}
+        expired={age === "expired"}
+        selected={windowStart(at)}
+        first={first}
+        last={last}
+        onSelect={showHour}
+        zone={zone}
+      />
+
       {/* The timeline stays in view for as long as the maps it moves do. */}
       <div className="map-section">
         <div
