@@ -98,6 +98,38 @@ export function inNordicArea(place: Place): boolean {
   );
 }
 
+/**
+ * For how many hours ahead a source's rain comes in steps of one hour. Beyond
+ * that, or for a source that is not listed, an hour's rain is a share of a longer
+ * step, which cannot say in which hour the rain starts.
+ *
+ * Open-Meteo turns every model into hours; the native steps are in its model
+ * tables (read on 25 December 2026, see docs/DATA_SOURCES.md). 12 hours are taken
+ * off, as they count from the model run, which is older than the answer. The
+ * adapters of the other services listed only read amounts of a single hour.
+ */
+const HOURLY_RAIN: Readonly<Record<string, number>> = {
+  "noaa-gfs": 120 - 12,
+  "dwd-icon": 78 - 12,
+  ukmo: 54 - 12,
+  meteofrance: 48 - 12,
+  "knmi-harmonie": Infinity,
+  "meteoswiss-icon": Infinity,
+  "italiameteo-icon": Infinity,
+  "met-norway": Infinity,
+  "dwd-mosmix": Infinity,
+  smhi: Infinity,
+  "fmi-harmonie": Infinity,
+  "dmi-harmonie": Infinity,
+  // Not listed: ECMWF IFS (3-hourly), ECMWF AIFS (6), Canada GEM (3), JMA (6) and
+  // CMA GRAPES (3), the US National Weather Service (totals over up to 6 hours)
+  // and GeoSphere Austria (never checked against a live answer).
+};
+
+export function hourlyRainFor(id: string): number {
+  return HOURLY_RAIN[id] ?? 0;
+}
+
 /** The centre a source counts under at a place; an unknown source is its own centre. */
 export function centreOf(id: string, place?: Place): string {
   if (id === "met-norway" && place && inNordicArea(place)) return "MetCoOp";

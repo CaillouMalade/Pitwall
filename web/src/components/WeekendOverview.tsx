@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   CircleQuestionMark,
   CloudRain,
@@ -15,6 +16,7 @@ import {
 import { BUILT_IN_TRACKS } from "../data/built-in-tracks.ts";
 import { agreementText, rainText } from "../lib/dashboard.ts";
 import { freshness, type Freshness } from "../lib/freshness.ts";
+import { rainOutlook } from "../lib/rain-outlook.ts";
 import {
   combineForecasts,
   combinePeriod,
@@ -38,6 +40,7 @@ import {
   WindChart,
 } from "./ForecastCharts.tsx";
 import { CircuitMap } from "./Maps.tsx";
+import { AgeNotice, RainAlert } from "./RainOutlook.tsx";
 import { SourcesCard } from "./SourcesCard.tsx";
 import { NorthMark, TrackMap } from "./TrackMap.tsx";
 import {
@@ -227,6 +230,49 @@ function SessionTiles({
   );
 }
 
+/** The rain alert above the tiles, for the first session it concerns. */
+function WeekendAlert({
+  track,
+  sessions,
+  points,
+  fetchedAt,
+  now,
+  onSession,
+}: {
+  track: Track;
+  sessions: Session[];
+  points: readonly ForecastPoint[];
+  fetchedAt: number;
+  now: number;
+  onSession: (index: number) => void;
+}) {
+  const outlooks = useMemo(
+    () =>
+      sessions.map((session) => ({
+        id: `${track.id}|${session.name}|${session.start}`,
+        name: session.name,
+        start: session.start,
+        outlook: rainOutlook(
+          points,
+          session,
+          now,
+          fetchedAt,
+          freshness(fetchedAt, now),
+          (source) => centreOf(source, track),
+        ),
+      })),
+    [track, sessions, points, fetchedAt, now],
+  );
+  return (
+    <RainAlert
+      sessions={outlooks}
+      now={now}
+      zone={trackZone(track)}
+      onOpen={onSession}
+    />
+  );
+}
+
 export function WeekendOverview({
   track,
   sessions,
@@ -282,7 +328,10 @@ export function WeekendOverview({
             Showing the forecast from {formatDayTime(fetchedAt, zone)}.
           </Notice>
         ) : (
-          <Warnings messages={failures} />
+          <>
+            <AgeNotice age={age} fetchedAt={fetchedAt} now={now} zone={zone} />
+            <Warnings messages={failures} />
+          </>
         )}
         {points.length === 0 ? (
           <Empty action={retry}>
@@ -300,6 +349,14 @@ export function WeekendOverview({
           </Empty>
         ) : (
           <>
+            <WeekendAlert
+              track={track}
+              sessions={sessions}
+              points={points}
+              fetchedAt={fetchedAt}
+              now={now}
+              onSession={onSession}
+            />
             <SessionTiles
               track={track}
               sessions={sessions}

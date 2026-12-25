@@ -336,6 +336,8 @@ export interface Services {
   down: Set<string>;
   /** True: every outside request fails, as without a connection. */
   offline: boolean;
+  /** Changes an answer before it is sent, e.g. to leave out its rain. */
+  change: ((url: URL, data: unknown) => unknown) | null;
   /** The hosts that were asked, in order. */
   requests: string[];
 }
@@ -392,7 +394,10 @@ async function serve(route: Route, services: Services) {
   if (/^(tile|tiles|tilecache)\./.test(url.hostname))
     return route.fulfill({ body: TILE, contentType: "image/png" });
   const data = answer(url);
-  if (data !== null) return route.fulfill({ json: data });
+  if (data !== null)
+    return route.fulfill({
+      json: services.change ? services.change(url, data) : data,
+    });
   // A service that is asked but has nothing for the place says 404; any other
   // address is not allowed out at all.
   return /\.(gov|se|fi|dev)$/.test(url.hostname)
@@ -410,6 +415,7 @@ export const test = base.extend<{
     const services: Services = {
       down: new Set(),
       offline: false,
+      change: null,
       requests: [],
     };
     await context.route("**/*", (route) => serve(route, services));
@@ -431,6 +437,22 @@ export const test = base.extend<{
     await provide(page);
   },
 });
+
+/** Give Red Bull Ring a weekend of its own, before the page opens. */
+export async function setWeekend(
+  page: Page,
+  start: string,
+  sessions: { name: string; day: number; time: string; minutes: number }[],
+) {
+  await page.addInitScript(
+    (plan) =>
+      localStorage.setItem(
+        "pitwall-weekends",
+        JSON.stringify({ "red-bull-ring": plan }),
+      ),
+    { start, sessions },
+  );
+}
 
 /** Pick a track with whichever control the layout shows. */
 export async function selectTrack(page: Page, name: string) {

@@ -2116,6 +2116,89 @@ input[type="range"] {
   font-weight: 500;
 }
 
+/* Rain outlook */
+
+.rain-outlook.alert {
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--rain) 14%, var(--surface)),
+    var(--surface) 70%
+  );
+}
+
+.aged {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--warn-text);
+}
+
+.outlook-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.outlook-level {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.outlook-facts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13.5px;
+}
+
+.outlook-facts > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.outlook-facts dt {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-2);
+}
+
+.outlook-facts dd {
+  margin: 0;
+}
+
+.outlook-arrival {
+  display: block;
+  font-weight: 600;
+}
+
+.rain-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  background: color-mix(in oklab, var(--rain) 14%, var(--surface));
+  backdrop-filter: var(--blur);
+  border: 1px solid color-mix(in oklab, var(--rain) 40%, transparent);
+  border-radius: var(--radius-s);
+}
+
+.rain-alert > svg {
+  flex: none;
+  color: var(--rain);
+}
+
+.rain-alert-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Strategy timeline */
+
 /* Tables */
 
 .table-wrap {

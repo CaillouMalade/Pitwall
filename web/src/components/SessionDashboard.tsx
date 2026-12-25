@@ -1,5 +1,5 @@
 import { LANE_PX, swarm } from "../lib/swarm.ts";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUp, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import {
   agreementText,
@@ -18,6 +18,8 @@ import {
   formatValue,
   formatWeekday,
 } from "../lib/format.ts";
+import { freshness } from "../lib/freshness.ts";
+import { rainOutlook } from "../lib/rain-outlook.ts";
 import { centreSeries, QUARTER } from "../lib/rain-map.ts";
 import { formatLength, type Session } from "../lib/sessions.ts";
 import { useFormat } from "../lib/settings.tsx";
@@ -46,6 +48,7 @@ import {
   WindChart,
 } from "./ForecastCharts.tsx";
 import { RainMap, type RainMode } from "./Maps.tsx";
+import { AgeNotice, RainOutlookCard } from "./RainOutlook.tsx";
 import {
   Card,
   ConfidenceBadge,
@@ -169,7 +172,15 @@ export function SessionDashboard({
               {formatDayTime(data.value.fetchedAt, zone)}.
             </Notice>
           ) : (
-            <Warnings messages={data.value.failures} />
+            <>
+              <AgeNotice
+                age={freshness(data.value.fetchedAt, now)}
+                fetchedAt={data.value.fetchedAt}
+                now={now}
+                zone={zone}
+              />
+              <Warnings messages={data.value.failures} />
+            </>
           )}
           <SessionView
             // A new session starts with its own timeline.
@@ -178,6 +189,7 @@ export function SessionDashboard({
             sessions={sessions}
             session={session}
             points={data.value.points}
+            fetchedAt={data.value.fetchedAt}
             now={now}
             zone={zone}
           />
@@ -192,6 +204,7 @@ function SessionView({
   sessions,
   session,
   points,
+  fetchedAt,
   now,
   zone,
 }: {
@@ -199,23 +212,34 @@ function SessionView({
   sessions: Session[];
   session: Session;
   points: readonly ForecastPoint[];
+  fetchedAt: number;
   now: number;
   zone: string;
 }) {
   const format = useFormat();
-  const centre = (source: string) => centreOf(source, track);
+  const centre = useCallback(
+    (source: string) => centreOf(source, track),
+    [track],
+  );
   const combined = useMemo(
     () => combinePeriod(points, session.start, session.end, centre),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [points, session.start, session.end, track.id],
+    [points, session.start, session.end, centre],
   );
   const before = useMemo(
     () =>
       combinePeriod(points, session.start - 3 * HOUR, session.start, centre),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [points, session.start, track.id],
+    [points, session.start, centre],
   );
-
+  const age = freshness(fetchedAt, now);
+  // The outlook moves on by the hour, and ends with the session.
+  const current = session.end <= now ? session.end : windowStart(now);
+  const underWay = session.start <= now;
+  const outlook = useMemo(
+    () => rainOutlook(points, session, now, fetchedAt, age, centre),
+    // Between two hours the time only changes whether the session has started.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [points, session, current, underWay, fetchedAt, age, centre],
+  );
   // The timeline: from an hour before to an hour after, in 15-minute steps.
   const first = Math.floor((session.start - BUFFER) / QUARTER) * QUARTER;
   const last = Math.ceil((session.end + BUFFER) / QUARTER) * QUARTER;
@@ -356,6 +380,7 @@ function SessionView({
         </div>
       </Card>
 
+      {outlook && <RainOutlookCard outlook={outlook} now={now} zone={zone} />}
       {/* The timeline stays in view for as long as the maps it moves do. */}
       <div className="map-section">
         <div
