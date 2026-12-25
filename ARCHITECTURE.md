@@ -115,4 +115,4 @@ Checked against the code after 3.0.0-preview.6. These are defects or limits, not
 - **Partial history:** one incomplete "These dates" load can replace a fuller saved result.
 - **Added tracks:** an outline response with no lines is saved as "no racetrack", even when the map service reports its own timeout. A failed time zone lookup waits for a reconnection or for the track to be opened again.
 - **Release checks:** version tags do not run the browser suite, dependency audit or secret scan.
-- **`tar`:** the packaging tools need version 7, which has open security advisories; the fix is in version 8. It is a development dependency and not part of the apps.
+- **Native modules:** the desktop build cannot compile them, because of an override that fixes security alerts. There are none today. See "Dependency overrides" in [CONTRIBUTING.md](CONTRIBUTING.md).

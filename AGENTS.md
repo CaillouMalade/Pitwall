@@ -58,6 +58,7 @@ Services change. Confirm units, timestamps and terms in their current documentat
 - Keep `web/src/lib/` free of React, except `use-data.ts`, `use-outline.ts` and `settings.tsx`.
 - Use relative imports with the `.ts` or `.tsx` extension. Node runs the unit tests directly, so the `@/` alias and JSX do not work there.
 - A new forecast service also needs entries in `sources.ts` (with its hourly rain range only when its documentation gives one), `providers/index.ts`, `credits.ts`, the CSP in `scripts/start.mjs`, `e2e/fixtures.ts` and docs/DATA_SOURCES.md. A source that needs a key must be optional and off by default.
+- Keep `npm audit` at zero. Read "Dependency overrides" in CONTRIBUTING.md before you update a package named there.
 - Pitwall is free. Several sources allow only non-commercial use, so do not add income or a paid service.
 - Do not change storage keys, `desktop/app-identity.json` (profile and port 4185) or the Android app ID without a migration. Users would seem to lose their tracks.
 

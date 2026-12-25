@@ -59,6 +59,11 @@ await writeFile(
         "electron-updater": metadata.dependencies["electron-updater"],
         semver: metadata.dependencies.semver,
       },
+      // This install does not read the project package.json, so it needs the
+      // security override of the updater too. See CONTRIBUTING.md.
+      overrides: {
+        "electron-updater": metadata.overrides["electron-updater"],
+      },
     },
     null,
     2,
