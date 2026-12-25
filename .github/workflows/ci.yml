@@ -56,13 +56,18 @@ jobs:
             test-results/
           retention-days: 7
   browsers-linux:
-    name: Browser flows (ubuntu-24.04)
+    name: Browser flows (ubuntu-24.04, ${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            args: --project=chromium --project=mobile
+          - browser: firefox
+            args: --project=firefox
+          - browser: webkit
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    container:
-      # Match @playwright/test; browsers and OS dependencies are preinstalled.
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
-      options: --user 1001 --init --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,12 +77,21 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - run: npm run test:e2e
+      - if: matrix.browser != 'webkit'
+        run: npm run test:e2e -- ${{ matrix.args }}
+      # Headless WebKit uses WPE, which stalls on software rendering. Run
+      # WebKitGTK on a virtual display with one worker on the CPU-only runner.
+      - if: matrix.browser == 'webkit'
+        env:
+          GDK_BACKEND: x11
+          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
+        run: xvfb-run -a npm run test:e2e -- --project=webkit --headed --workers=1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
-          name: browser-failures-linux
+          name: browser-failures-linux-${{ matrix.browser }}
           path: |
             playwright-report/
             test-results/

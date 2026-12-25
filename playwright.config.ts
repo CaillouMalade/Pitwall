@@ -28,7 +28,14 @@ export default defineConfig({
       // Playwright's WebKit on Windows draws without a graphics card. With the
       // app's animations running it is too slow for the longest tests, so it is
       // tested with "reduce motion" on, which the app honours by stopping them.
-      use: { ...devices["Desktop Safari"], reducedMotion: "reduce" },
+      use: {
+        ...devices["Desktop Safari"],
+        reducedMotion: "reduce",
+        // Keep the CSS viewport but paint a quarter as many pixels on Linux CI.
+        ...(process.env.CI && process.platform === "linux"
+          ? { deviceScaleFactor: 1 }
+          : {}),
+      },
     },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],

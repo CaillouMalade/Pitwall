@@ -47,13 +47,14 @@ test("weekend overview combines every source that answers", async ({
   ).toBeVisible();
   await expect(weather.getByText("Rain, mm per hour")).toBeVisible();
   await expect(page.getByRole("region", { name: "Wind" })).toBeVisible();
+  // Intl may put a comma after the weekday on Linux WebKit.
   // Sessions are drawn on the charts and listed in the track's own time.
   await expect(weather.getByText("FP1").first()).toBeVisible();
   await expect(page.getByText(/times in CET/)).toBeVisible();
   await expect(
     page
       .getByRole("list", { name: "Sessions", exact: true })
-      .getByText("Wed 18 Nov, 08:00"),
+      .getByText(/Wed,? 18 Nov, 08:00/),
   ).toBeVisible();
 
   // The circuit's layout, drawn from its outline.
@@ -178,7 +179,7 @@ test("session dashboard: verdict, maps, charts, then each source", async ({
     "true",
   );
   await expect(
-    page.getByText(/FP1 · Wed 18 Nov, 08:00–09:00 · 1 h · in 21 h/),
+    page.getByText(/FP1 · Wed,? 18 Nov, 08:00–09:00 · 1 h · in 21 h/),
   ).toBeVisible();
   const combined = page.getByRole("region", { name: "Combined" });
   await expect(
@@ -285,7 +286,7 @@ test("session dashboard: verdict, maps, charts, then each source", async ({
   );
   // The race lasts two hours, and a session's rain is its total.
   await expect(
-    page.getByText(/Race · Fri 20 Nov, 13:00–15:00 · 2 h/),
+    page.getByText(/Race · Fri,? 20 Nov, 13:00–15:00 · 2 h/),
   ).toBeVisible();
 });
 
@@ -547,20 +548,20 @@ test("each track has its own weekend", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByText("Every session needs a name.")).toBeVisible();
   await dialog.getByLabel("Session 5 name").fill("Warm-up");
-  await dialog
-    .getByLabel("Session 5 day")
-    .selectOption({ label: "Sat 21 Nov" });
+  const day = dialog.getByLabel("Session 5 day");
+  const saturday = day.getByRole("option", { name: /^Sat,? 21 Nov$/ });
+  await day.selectOption({ label: await saturday.innerText() });
   await dialog.getByLabel("Session 5 start").fill("08:15");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   const sessions = page.getByRole("list", { name: "Sessions", exact: true });
   await expect(sessions.getByRole("button")).toHaveText([
-    /Shakedown.*Thu 19 Nov, 08:00/,
-    /FP2.*Thu 19 Nov, 14:00/,
-    /Qualifying.*Fri 20 Nov, 14:00/,
-    /Warm-up.*Sat 21 Nov, 08:15/,
-    /Race.*Sat 21 Nov, 15:30/,
+    /Shakedown.*Thu,? 19 Nov, 08:00/,
+    /FP2.*Thu,? 19 Nov, 14:00/,
+    /Qualifying.*Fri,? 20 Nov, 14:00/,
+    /Warm-up.*Sat,? 21 Nov, 08:15/,
+    /Race.*Sat,? 21 Nov, 15:30/,
   ]);
   // The charts follow the weekend's own days.
   await expect(
@@ -571,26 +572,26 @@ test("each track has its own weekend", async ({ page }) => {
   // The race is as long as it was made.
   await sessions.getByRole("button", { name: /Race/ }).click();
   await expect(
-    page.getByText(/Race · Sat 21 Nov, 15:30–17:00 · 1 h 30/),
+    page.getByText(/Race · Sat,? 21 Nov, 15:30–17:00 · 1 h 30/),
   ).toBeVisible();
   await openPage(page, "Weekend overview");
 
   // Another track still has the default weekend; Monza keeps its own after a reload.
   await selectTrack(page, "Imola");
   await expect(sessions.getByRole("button").first()).toHaveText(
-    /FP1.*Wed 18 Nov, 08:00/,
+    /FP1.*Wed,? 18 Nov, 08:00/,
   );
   await page.reload();
   await selectTrack(page, "Monza");
   await expect(sessions.getByRole("button").first()).toHaveText(
-    /Shakedown.*Thu 19 Nov, 08:00/,
+    /Shakedown.*Thu,? 19 Nov, 08:00/,
   );
 
   await page.getByRole("button", { name: "Edit sessions" }).click();
   await dialog.getByRole("button", { name: "Reset to default" }).click();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(sessions.getByRole("button").first()).toHaveText(
-    /FP1.*Wed 18 Nov, 08:00/,
+    /FP1.*Wed,? 18 Nov, 08:00/,
   );
 });
 
@@ -766,7 +767,7 @@ test("history: recent days from the archive, for the chosen period", async ({
   await page.getByRole("radio", { name: "Recent" }).click();
   // 30 days ending yesterday, 16 November.
   const summary = page.getByRole("region", {
-    name: "Sun 18 Oct to Mon 16 Nov",
+    name: /^Sun,? 18 Oct to Mon,? 16 Nov$/,
   });
   // Every fifth day is wet in the invented archive: 6 of 30.
   await expect(summary.getByText("Rain days")).toBeVisible();
@@ -777,7 +778,7 @@ test("history: recent days from the archive, for the chosen period", async ({
 
   await page.getByRole("radio", { name: "14 days" }).click();
   await expect(
-    page.getByRole("region", { name: "Tue 3 Nov to Mon 16 Nov" }),
+    page.getByRole("region", { name: /^Tue,? 3 Nov to Mon,? 16 Nov$/ }),
   ).toBeVisible();
 
   // The export has every hour of those days.
@@ -853,7 +854,7 @@ test("without the archive, history falls back on the bundled log", async ({
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Thu 29 Oct to Fri 13 Nov" }),
+    page.getByRole("region", { name: /^Thu,? 29 Oct to Fri,? 13 Nov$/ }),
   ).toBeVisible();
   await expect(page.getByText(/OpenWeather/)).toBeVisible();
   // The log has no hours to export.
@@ -918,7 +919,7 @@ test("track comparison uses the same tracks as the sidebar", async ({
     "Homestead",
   ]);
   const summary = page.getByRole("region", {
-    name: "Sun 18 Oct to Mon 16 Nov",
+    name: /^Sun,? 18 Oct to Mon,? 16 Nov$/,
   });
   const totals = await summary
     .locator(".rank")
@@ -972,7 +973,7 @@ test("offline: the last forecast is shown, and says how old it is", async ({
   await context.setOffline(true);
   await page.getByRole("button", { name: "Refresh forecasts" }).click();
   await expect(
-    page.getByText("Offline. Showing the forecast from Tue 17 Nov, 10:20."),
+    page.getByText(/Offline\. Showing the forecast from Tue,? 17 Nov, 10:20\./),
   ).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Rain and temperature" }),
