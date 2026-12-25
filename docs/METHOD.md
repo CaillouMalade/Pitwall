@@ -1,6 +1,6 @@
 # How Pitwall combines forecasts
 
-Pitwall asks many forecast sources about the same place and shows one answer per hour, or per session, with how far the sources are apart. This page says exactly what is computed and why. The code is in `web/src/lib/stats.ts`, with its tests in `tests/stats.test.ts` and `tests/session.test.ts`.
+Pitwall asks many forecast sources about the same place and shows one answer per hour, or per session, with how far the sources are apart. This page says exactly what is computed and why. The code is in `web/src/lib/stats.ts`, with its tests in `tests/stats.test.ts` and `tests/session.test.ts`; the rain outlook is in `rain-outlook.ts` and the timeline in `strategy.ts`, tested in `tests/rain-outlook.test.ts`.
 
 ## The short version
 
@@ -83,11 +83,11 @@ A percentile range does neither: it never extends beyond what some source actual
 
 Rain is rarely "about 1 mm"; it is "nothing" for some models and "a shower" for others. So next to the median amount Pitwall shows how many centres expect rain: **"3 of 9 expect rain"**.
 
-A centre expects rain in an hour from **0.2 mm**, about what it takes to wet a track. A trace of 0.1 mm, which models produce under almost any grey sky, does not count. (With 3-hour steps the threshold was 0.5 mm in the 3 hours, about the same rate.)
+A centre expects rain in an hour from **0.2 mm**. That limit is a choice of this app, not a measure of when a track gets wet. A trace of 0.1 mm, which models produce under almost any grey sky, does not count. (With 3-hour steps the threshold was 0.5 mm in the 3 hours, about the same rate.)
 
 It is a count, not a percentage. "3 of 9" says what it is: how many forecasts expect rain. A percentage reads as a probability of rain, which this is not.
 
-A centre whose sources give no rain value for an hour is left out of the count instead of counting against rain.
+A centre whose sources give no rain value for an hour is left out of the count instead of counting against rain. When no centre has a value, Pitwall says so.
 
 ## 6. Wind direction: a vote
 
@@ -103,9 +103,21 @@ For each source, over those hours:
 - **wind direction** is the mean arrow;
 - **rain** is the total. A source that misses the rain of one of the hours has no total: a partial sum would look like a real, too-dry value.
 
-The sources are then merged by centre and combined exactly as an hour is. The rain count works on each centre's **wettest hour**: a centre expects rain in the session when one of its hours reaches 0.2 mm. A centre with 0.1 mm in each of three hours has a total of 0.3 mm but is not counted as expecting rain.
+The sources are then merged by centre and combined exactly as an hour is. The rain count looks at each centre's hours, each the median of its sources. A centre **expects rain** in the session when one of its hours reaches 0.2 mm. It is **dry** only when it has every hour and none does. When it lacks an hour and the others are dry it is **incomplete**: it stays in the count, but not as a vote for a dry session. The page then says "1 of 9 expect rain, 2 incomplete". A centre with 0.1 mm in each of three hours has a total of 0.3 mm but is not counted as expecting rain.
 
-"Rain in the 3 hours before" is the same sum for the three hours before the start, as a hint at whether the track is still damp.
+"Rain, 3 hours before" is the same sum for the three hours before the start. It does not say whether the track is damp: no source here measures that.
+
+The services only answer from the current hour on. During a session Pitwall keeps the hours that have passed from the forecast it had before, for 28 hours. If the app is first opened during a session, those hours are missing and the session is incomplete.
+
+### Sun, rain or a question mark
+
+A session on the overview, and the sky behind the pages, shows:
+
+- **rain** when more than a third of the centres expect it;
+- **a sun** when that would stay untrue even if every incomplete centre turned out wet;
+- **a question mark**, or no sky, in all other cases, and always when the forecast is more than 12 hours old.
+
+A real 0.0 mm from every centre is a dry forecast. A missing value never is.
 
 ### How far apart: high, medium, low
 
@@ -117,11 +129,42 @@ Each session, and each of its values, gets a grade from how far the centres are 
 | Wind        | range ≤ 2 m/s                                      | ≤ 4 m/s     | wider                   |
 | Rain        | at most 15% of the centres are on the smaller side | at most 34% | closer to half and half |
 
-The range is the 80% range, or with 2 centres the gap between them. With one centre there is no grade. The overall grade is the worst of the three. For rain, "9 of 9" and "0 of 9" both count as agreement: the grade is about whether the forecasts say the same thing, not about whether it rains.
+The range is the 80% range, or with 2 centres the gap between them. With one centre there is no grade. The overall grade is the worst of the three. The rain grade takes the least agreement the incomplete centres allow, and there is none when more than a third are incomplete. Two centres that agree on rain get "some spread" at best. For rain, "9 of 9" and "0 of 9" both count as agreement: the grade is about whether the forecasts say the same thing, not about whether it rains.
 
-## 8. The maps of a session
+## 8. Rain outlook and alert
 
-**The rain map** is one forecast, not the combination: Open-Meteo's "best match" mix of models, asked for rain in 15-minute steps at 49 points (7 by 7, 8 km apart) around the track, and drawn by blending between the points. Its colours are a rate in mm per hour. In central Europe and North America the 15-minute values come from high-resolution models; elsewhere Open-Meteo interpolates them from hourly values. The same request gives the 15-minute rain chart for the track itself. Because it is one forecast, it has no range, and it can differ from the combined answer above it.
+The Session dashboard has a rain outlook, and the overview an alert for the first session it concerns. Both use the forecasts already loaded, for what is left of the session.
+
+| Shown                       | When                                                                  |
+| --------------------------- | --------------------------------------------------------------------- |
+| Rain expected               | at least two thirds of the centres expect rain                        |
+| Rain possible               | more than a third do, or any does when fewer than 3 centres give rain |
+| Most centres stay dry       | the rule for a sun above, from 3 centres                              |
+| Too little rain data to say | anything else                                                         |
+
+The first two raise the alert. The words are about how many forecasts agree; they are **not a probability**, and the limits are choices of this app. The alert is only on the page: Pitwall sends no notifications and does not check for a new forecast by itself.
+
+**When the rain may start** runs from the earliest first wet hour to the end of the latest one. Each centre gives a time only from sources whose own rain comes by the hour that far ahead, and only when the hour before is known to be dry. Open-Meteo also fills hours from models with 3- or 6-hour steps; those count as votes but cannot name an hour. There is no time when
+
+- fewer than 3 centres give one, or fewer than half of the centres that expect rain;
+- the starts lie more than 4 hours apart;
+- the rain is already there in the first hour.
+
+The page then says that the start is unclear, or that rain is forecast from the first hour. A shower can still fall outside the period.
+
+The card keeps apart what is **forecast**, what is **inferred** (whether the forecast had rain in the 3 hours before) and what is **observed**. Nothing is measured at the track, and the radar shows echoes, which is not the same as rain on the ground.
+
+**Age.** Up to 3 hours old, a forecast is shown as it is. After that the page asks for a refresh, and "Rain expected" becomes "Rain possible". After 12 hours there is no alert, no time and no sun or rain sign.
+
+## 9. The strategy timeline
+
+A table of the hours from 3 before the session to 3 after, on the track's clock: the plan, how many centres expect rain, when it may start, temperature and wind. An hour without a forecast shows a dash, not 0. Choosing an hour moves the maps to it. "Wind shift" marks an hour whose main direction is 90° or more from the hour before, when at least 3 centres vote in both hours and two thirds of them agree. When the forecast is more than 12 hours old, only the plan is left.
+
+The timeline shows forecasts next to the plan. It does not advise on tyres, stops or a set-up, and it does not say whether the track is wet.
+
+## 10. The maps of a session
+
+**The rain map** is one forecast, not the combination: Open-Meteo's "best match" mix of models, asked for rain in 15-minute steps at 49 points (7 by 7, 8 km apart) around the track, and drawn by blending between the points. Its colours are a rate in mm per hour. In central Europe and North America the 15-minute values come from high-resolution models; elsewhere Open-Meteo interpolates them from hourly values. The same request gives the 15-minute rain chart for the track itself. A missing point is drawn like no rain, and a note under the map says so. Because it is one forecast, it has no range, and it can differ from the combined answer above it.
 
 **Radar** is a measurement of the last two hours, from RainViewer. It cannot show a session that has not started; the map opens on it when a session starts within two hours or is under way.
 
@@ -133,13 +176,13 @@ Circuit outlines come from OpenStreetMap. The start of the lap is placed on the 
 
 History and Track comparison show days and hours from Open-Meteo's archive, which is reanalysis: a model's reconstruction on a grid of a few kilometres, not a gauge at the track. Local showers can be missed or smeared. Days are the track's own calendar days. A **rain day** is a day with at least 1 mm.
 
-- **These dates** looks at the weekend's three days in each of the 20 years before it. "Days with rain" is the share of those 60 days that were rain days; "Weekends with a rain day" is the share of the years with at least one. "Usual" is the median over the days, and "mostly" the middle 80%. Twenty years of three days is a small sample: it says what is normal, not what will happen.
+- **These dates** looks at the weekend's three days in each of the 20 years before it. "Days with rain" is the share of those 60 days that were rain days; "Weekends with a rain day" is the share of the years with at least one. A year that misses a day counts only when another of its days was wet. The years count from the first day shown, two days before the weekend: around New Year a row covers two years, as "2025/26". "Usual" is the median over the days, and "mostly" the middle 80%. Twenty years of three days is a small sample: it says what is normal, not what will happen.
 - **Recent** and **Track comparison** show the last 14, 30 or 90 days. Tracks are compared on the days they all have, on one scale.
 - **Pick dates** shows any range since 1940, by the hour up to 10 days and by the day beyond.
 
 When the archive cannot be reached, Recent and Track comparison fall back on the observations bundled with the app (29 October to 13 November 2026, built-in tracks only), where a day's rain is estimated from readings of the last hour's rain taken every 30 minutes.
 
-The CSV export has one row per track and hour, with the hour's start in UTC and in the track's time with its offset, in the units chosen in Settings. Empty cells are values the archive does not have.
+The CSV export has one row per track and hour, with the hour's start in UTC and in the track's time with its offset, in the units chosen in Settings. Empty cells are values the archive does not have. Temperature and wind are the values at the start of the hour; rain and gusts cover the hour. A day drawn from hours has a rain total only when none of its hours is missing.
 
 ## Limits worth knowing
 

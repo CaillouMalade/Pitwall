@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Rain alerts and a strategy timeline
+
+- The overview warns of the first session that may see rain, with how many forecasting centres expect it and, when they support one, the period in which it may start.
+- Each session has a rain outlook, and a strategy timeline: the plan, rain, temperature and wind for every hour from 3 before to 3 after. Choosing an hour moves the maps to it.
+- A page left open says when its forecast is more than 3 hours old. After 12 hours it no longer gives an alert or shows a sun. Refreshing is still up to you; no requests were added.
+
+### Fixed
+
+- Missing rain no longer looks like a dry forecast. A centre that lacks an hour is counted as incomplete, and a session without enough rain values shows a question mark in place of a sun. The sky behind the pages follows the same rule.
+- Rain shows from more than a third of the centres everywhere; the overview and the sky used half.
+- A refresh during a session keeps the hours that have passed, so its rain total no longer disappears.
+- The dashboard no longer says "Track may still be damp" or "Dry track likely": no source measures the track.
+- Past weather by the hour: temperature and wind were an hour early. Rain and gusts were right.
+- History around New Year looks at the right years, and leaves out a year with a missing day instead of counting it as dry.
+- The rain map says when values are missing or when it ends.
+
 ## 3.0.0-preview.5 — North America
 
 For the desktop app and the Android app.

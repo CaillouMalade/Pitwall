@@ -50,6 +50,7 @@ Each user's computer calls the services directly, so rate limits that count per 
 - **Licence and credit:** "the weather data is CC BY 4.0", and "attribution is a requirement under this licence". Pitwall credits Open-Meteo with a link, and names the national services whose models it shows. The terms of each national service behind Open-Meteo were not read one by one; Pitwall relies on Open-Meteo's statement that it redistributes them under CC BY 4.0.
 - **Key and User-Agent:** none required.
 - **Limits:** "Less than 10'000 API calls per day, 5'000 per hour and 600 per minute", applied "by IP addresses and application". Requests with more than 10 variables count as more than one call. Pitwall's request (4 variables × 12 models, 8 days) was measured at **4.8 calls** from the service's `X-RateLimit-Cost` header, so the daily limit allows about 2,000 forecast loads per user.
+- **Native steps:** the free API gives every model by the hour, but the models' own rain steps differ, and they get longer further ahead. The rain outlook only takes a start time from a model while its steps are an hour long ([the method](METHOD.md)). Read on 25 December 2026 in the documentation of each model, linked from the [forecast API](https://open-meteo.com/en/docs): hourly to 120 hours for NOAA GFS, 78 for DWD ICON, 54 for the UK Met Office and 48 for Météo-France, and throughout for KNMI Harmonie, MeteoSwiss ICON and ItaliaMeteo ICON; 3-hourly for ECMWF IFS, Canada GEM and CMA GRAPES, 6-hourly for ECMWF AIFS and JMA. Pitwall takes 12 hours off, as the steps count from the model run.
 
 ### MET Norway
 
@@ -196,4 +197,4 @@ Pitwall 3.0.0-preview.0 loaded satellite tiles from `server.arcgisonline.com`. E
 
 ## Adding a source
 
-A source is one file in `web/src/lib/providers/` that turns the service's answer into `ForecastPoint`s on the 3-hour UTC windows, plus an entry in `web/src/lib/sources.ts` naming its forecasting centre, its host in the allowlist in `scripts/start.mjs`, a credit in `web/src/lib/credits.ts`, a test on a saved answer, and a section here with links to the terms that were read. A source that needs a key, even a free one, must be optional and off by default.
+A source is one file in `web/src/lib/providers/` that turns the service's answer into `ForecastPoint`s on the hourly UTC steps, plus an entry in `web/src/lib/sources.ts` naming its forecasting centre, its host in the allowlist in `scripts/start.mjs`, a credit in `web/src/lib/credits.ts`, a test on a saved answer, and a section here with links to the terms that were read. A source that needs a key, even a free one, must be optional and off by default.

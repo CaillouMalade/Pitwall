@@ -14,8 +14,8 @@ Three things decide a session, so Pitwall shows those three:
 
 Organised around the weekend:
 
-- **Weekend overview.** The circuit's layout, each session at a glance, then rain, temperature and wind hour by hour over the three days, each with the range between the forecasts. Below, which sources answered and the circuit from above.
-- **Session dashboard.** One session at a time. A verdict ("Could go either way: 5 of 9 centres expect rain") with how far the forecasts agree. A map of the forecast rain around the circuit with play and a slider, or the rain radar of the last two hours. The wind over the circuit, with headwind, tailwind and crosswind on each straight. The same charts as the overview around the session, rain in 15-minute steps, every centre as a dot on a line, and every source in a table.
+- **Weekend overview.** An alert for the first session that may see rain. The circuit's layout, each session at a glance, then rain, temperature and wind hour by hour over the three days, each with the range between the forecasts. Below, which sources answered and the circuit from above.
+- **Session dashboard.** One session at a time. A verdict ("Could go either way: 5 of 9 centres expect rain") with how far the forecasts agree. A rain outlook: how many centres expect rain, and in which period it may start when they support one. A strategy timeline of the plan, rain, temperature and wind by the hour. A map of the forecast rain around the circuit with play and a slider, or the rain radar of the last two hours. The wind over the circuit, with headwind, tailwind and crosswind on each straight. The same charts as the overview around the session, rain in 15-minute steps, every centre as a dot on a line, and every source in a table.
 - **History.** What is normal for the weekend's dates over the last 20 years, the last 14, 30 or 90 days, or any dates since 1940 hour by hour.
 - **Track comparison.** 2 to 4 tracks over the same days, on the same scales, wettest first.
 

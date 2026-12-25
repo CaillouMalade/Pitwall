@@ -16,6 +16,8 @@ npm run test:e2e
 
 `check` runs lint, formatting, unit tests, TypeScript and a production build. `npm run test:e2e -- --project=chromium` is quicker while working. CI checks Windows and Ubuntu.
 
+[ARCHITECTURE.md](ARCHITECTURE.md) maps the code and its known gaps; [AGENTS.md](AGENTS.md) has the rules and the tests to run per area.
+
 ## Weather rules
 
 - Keep missing values missing; never turn an unknown rain amount into 0 mm.
