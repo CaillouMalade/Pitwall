@@ -43,6 +43,35 @@ export function keepForecastRange<T extends { time: number }>(
   return points.filter((point) => point.time >= first && point.time < last);
 }
 
+/** How many past hours stay: a 24-hour race, the 3 hours before it and one more. */
+export const ELAPSED_HOURS = 28;
+
+/**
+ * The points of a new forecast with the hours that have passed since put back
+ * from the one before. Services only send what is still to come, so without
+ * them a session under way would lose its first hours at every refresh. The
+ * new forecast wins where both have an hour. They stay forecasts: an hour that
+ * has passed was not measured.
+ */
+export function withElapsedHours<T extends { source: string; time: number }>(
+  points: readonly T[],
+  earlier: readonly T[],
+  now: number,
+): T[] {
+  const current = windowStart(now);
+  const key = (point: T) => `${point.source}|${point.time}`;
+  const known = new Set(points.map(key));
+  return [
+    ...earlier.filter(
+      (point) =>
+        point.time < current &&
+        point.time >= current - ELAPSED_HOURS * HOUR &&
+        !known.has(key(point)),
+    ),
+    ...points,
+  ];
+}
+
 /** What a source says for one moment. */
 export interface Instant {
   temperature: number | null;

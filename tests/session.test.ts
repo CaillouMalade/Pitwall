@@ -25,11 +25,13 @@ import {
   fetchRainGrid,
   fetchZone,
   frameAt,
+  frameNote,
   GRID_SIZE,
   gridPoints,
   interpolateFrame,
   QUARTER,
   rainColour,
+  type RainGrid,
 } from "../web/src/lib/rain-map.ts";
 import {
   combinePeriod,
@@ -94,7 +96,7 @@ test("the hours a session touches", () => {
   assert.deepEqual(hoursOf(START, START), [START]);
 });
 
-test("each source's session: means, the rain total and the wettest hour", () => {
+test("each source's session: means and the rain total", () => {
   const rows = periodPoints(RACE, START, START + 2 * HOUR);
   assert.deepEqual(
     rows.map((row) => row.source),
@@ -108,17 +110,14 @@ test("each source's session: means, the rain total and the wettest hour", () => 
     Math.abs(ecmwf.windDeg!) < 1e-6 || Math.abs(ecmwf.windDeg! - 360) < 1e-6,
   );
   assert.equal(ecmwf.rain, 0.6);
-  assert.equal(ecmwf.peakRain, 0.6);
   assert.ok(Math.abs(gfs.rain! - 0.2) < 1e-9);
-  assert.equal(gfs.peakRain, 0.1);
   // One of its two hours has no rain value: no total, as a partial sum would look too dry.
   assert.equal(ukmo.rain, null);
-  assert.equal(ukmo.peakRain, 0);
   // The third hour is outside the session.
   assert.equal(periodPoints(RACE, START, START + 3 * HOUR)[0].temperature, 12);
 });
 
-test("a session combined: one vote per centre on its wettest hour", () => {
+test("a session combined: one vote per centre, by the hour", () => {
   const combined = combinePeriod(RACE, START, START + 2 * HOUR);
   assert.equal(combined.hours, 2);
   assert.equal(combined.sources, 3);
@@ -127,6 +126,8 @@ test("a session combined: one vote per centre on its wettest hour", () => {
   // GFS adds up to 0.2 mm, but no single hour of it is rain: 1 of 3.
   assert.equal(combined.rainVotes, 1);
   assert.equal(combined.rainVoters, 3);
+  // The Met Office misses an hour: it is not counted as dry.
+  assert.equal(combined.rainIncomplete, 1);
   // Two totals, 0.6 and 0.2: their middle.
   assert.ok(Math.abs(combined.rain.value! - 0.4) < 1e-9);
   assert.equal(combined.rows.length, 3);
@@ -622,4 +623,31 @@ test("dots that would cover each other are stacked, then moved aside", async () 
     for (const b of many)
       if (a !== b && a.lane === b.lane)
         assert.ok(Math.abs(a.x - b.x) >= 3.4 - 1e-9);
+});
+
+test("the rain map says when a value is missing, and where it ends", () => {
+  const grid = {
+    points: [],
+    times: [START, START + QUARTER, START + 2 * QUARTER, START + 3 * QUARTER],
+    frames: [
+      [0, 0, 0, 0],
+      [0, null, 0, 0],
+      [null, null, null, null],
+      [0, 0, 0.5, 0],
+    ],
+  } as unknown as RainGrid;
+  assert.equal(frameNote(grid, START), "No rain in this forecast at this time");
+  assert.equal(
+    frameNote(grid, START + QUARTER),
+    "Some places have no rain value at this time",
+  );
+  assert.equal(
+    frameNote(grid, START + 2 * QUARTER),
+    "No rain values at this time",
+  );
+  assert.equal(frameNote(grid, START + 3 * QUARTER), null);
+  assert.equal(
+    frameNote(grid, START + 4 * QUARTER),
+    "This rain map does not reach this time",
+  );
 });

@@ -26,11 +26,17 @@ import {
   type ForecastProvider,
 } from "./providers/index.ts";
 import { useSettings } from "./settings.tsx";
-import type { ProviderId } from "./sources.ts";
+import { sourceProvider, type ProviderId } from "./sources.ts";
 import { fetchRainGrid } from "./rain-map.ts";
-import { keep, loadKept, loadSnapshot, saveSnapshot } from "./storage.ts";
+import {
+  keep,
+  loadKept,
+  loadSnapshot,
+  saveSnapshot,
+  type Snapshot,
+} from "./storage.ts";
 import type { ForecastPoint, RadarFrame, Track } from "./types.ts";
-import { keepForecastRange } from "./windows.ts";
+import { keepForecastRange, withElapsedHours } from "./windows.ts";
 import { trackZone } from "./zone.ts";
 
 const MINUTE = 60_000;
@@ -98,6 +104,10 @@ function remembering(provider: ForecastProvider, place: string) {
   };
 }
 
+// The last forecast of each place, also when this device cannot save it: a
+// refresh takes the hours that have passed since from it.
+const latest = new Map<string, Snapshot>();
+
 async function fetchForecast(
   track: Track,
   off: readonly ProviderId[],
@@ -114,16 +124,30 @@ async function fetchForecast(
       .filter((status) => status.state === "answered")
       .map((status) => answers.get(`${status.id}|${place}`)?.at ?? 0),
   );
+  const now = Date.now();
+  const snapshot = latest.get(place) ?? loadSnapshot(place);
+  // Nothing from a service that has been turned off since.
+  const earlier = (snapshot?.points ?? []).filter((point) => {
+    const provider = sourceProvider(point.source);
+    return provider === null || !off.includes(provider);
+  });
   if (result.points.length > 0) {
-    saveSnapshot(place, { at: fetchedAt, points: result.points });
-    return { ...result, fetchedAt, saved: false };
+    const points = withElapsedHours(result.points, earlier, now);
+    const kept = { at: fetchedAt, points };
+    latest.set(place, kept);
+    saveSnapshot(place, kept);
+    return { ...result, points, fetchedAt, saved: false };
   }
   // Nothing came back: show the last forecast of this place, if it still reaches ahead.
-  const snapshot = result.failures.length ? loadSnapshot(place) : null;
-  const points = snapshot ? keepForecastRange(snapshot.points, Date.now()) : [];
-  if (snapshot && points.length > 0)
-    return { ...result, points, fetchedAt: snapshot.at, saved: true };
-  return { ...result, fetchedAt: Date.now(), saved: false };
+  const ahead = result.failures.length ? keepForecastRange(earlier, now) : [];
+  if (snapshot && ahead.length > 0)
+    return {
+      ...result,
+      points: withElapsedHours(ahead, earlier, now),
+      fetchedAt: snapshot.at,
+      saved: true,
+    };
+  return { ...result, fetchedAt: now, saved: false };
 }
 
 // The assembled forecast of a place, so a page that opens again shows it at once.

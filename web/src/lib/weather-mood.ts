@@ -5,7 +5,10 @@
 /** Cold below 12 °C, hot from 24 °C, mild between. */
 export type TemperatureBand = "cold" | "mild" | "hot";
 
-/** Sun when no session expects rain, rain when most do, cloud in between. */
+/**
+ * Sun when every session is forecast dry, rain when most expect it, cloud in
+ * between. A session whose rain is not known never counts as a dry one.
+ */
 export type Sky = "sun" | "cloud" | "rain";
 
 export const COLD_BELOW = 12;
@@ -19,13 +22,14 @@ export function temperatureBand(celsius: number): TemperatureBand {
 
 export interface SessionWeather {
   temperature: number | null;
-  /** True when most forecasts expect rain; null when none say. */
+  /** True when enough centres expect rain; null when the forecasts do not say. */
   wet: boolean | null;
 }
 
 export interface WeatherMood {
   band: TemperatureBand;
-  sky: Sky;
+  /** Null when no session expects rain but some are not known. */
+  sky: Sky | null;
 }
 
 /** Null when no session has a forecast yet. */
@@ -40,8 +44,14 @@ export function weatherMood(
     temperatures.reduce((sum, value) => sum + value, 0) / temperatures.length;
   const rain = sessions.filter((item) => item.wet !== null);
   const wet = rain.filter((item) => item.wet).length;
-  const sky: Sky =
-    wet === 0 ? "sun" : wet * 2 >= rain.length ? "rain" : "cloud";
+  const sky: Sky | null =
+    wet > 0
+      ? wet * 2 >= rain.length
+        ? "rain"
+        : "cloud"
+      : rain.length === sessions.length
+        ? "sun"
+        : null;
   return { band: temperatureBand(mean), sky };
 }
 

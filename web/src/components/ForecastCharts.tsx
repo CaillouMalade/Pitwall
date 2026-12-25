@@ -726,12 +726,13 @@ export function QuarterRainChart({
     2,
   );
   const total = points.reduce((sum, point) => sum + (point.rain ?? 0), 0);
+  const missing = points.filter((point) => point.rain === null).length;
   return (
     <div className="chart-panel" {...hover.handlers}>
       <Legend color="var(--rain-2)">Rain, mm per 15 minutes</Legend>
       <div
         role="img"
-        aria-label={`Rain in 15-minute steps: ${formatNumber(total)} mm in total.`}
+        aria-label={`Rain in 15-minute steps: ${formatNumber(total)} mm in total${missing ? `, without the ${missing} steps that have no value` : ""}.`}
       >
         <ResponsiveContainer width="100%" height={110}>
           <ComposedChart

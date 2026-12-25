@@ -1,4 +1,10 @@
-import { CloudRain, Sun, Thermometer, Wind } from "lucide-react";
+import {
+  CircleQuestionMark,
+  CloudRain,
+  Sun,
+  Thermometer,
+  Wind,
+} from "lucide-react";
 import {
   formatClock,
   formatDay,
@@ -7,8 +13,14 @@ import {
   formatWeekday,
 } from "../lib/format.ts";
 import { BUILT_IN_TRACKS } from "../data/built-in-tracks.ts";
-import { agreementText } from "../lib/dashboard.ts";
-import { combineForecasts, combinePeriod, confidence } from "../lib/stats.ts";
+import { agreementText, rainText } from "../lib/dashboard.ts";
+import { freshness, type Freshness } from "../lib/freshness.ts";
+import {
+  combineForecasts,
+  combinePeriod,
+  confidence,
+  rainSign,
+} from "../lib/stats.ts";
 import { centreOf } from "../lib/sources.ts";
 import type { Session } from "../lib/sessions.ts";
 import { useFormat } from "../lib/settings.tsx";
@@ -121,12 +133,14 @@ function SessionTiles({
   track,
   sessions,
   points,
+  age,
   now,
   onSession,
 }: {
   track: Track;
   sessions: Session[];
   points: readonly ForecastPoint[];
+  age: Freshness;
   now: number;
   onSession: (index: number) => void;
 }) {
@@ -144,9 +158,9 @@ function SessionTiles({
         const grades = confidence(combined);
         const over = session.end <= now;
         const known = combined.sources > 0 && !over;
-        const wet =
-          combined.rainVoters > 0 &&
-          combined.rainVotes * 2 >= combined.rainVoters;
+        // A sun only when the forecasts are recent and complete enough for it.
+        const sign = age === "expired" ? "unknown" : rainSign(combined);
+        const wet = sign === "rain";
         return (
           <li key={session.name}>
             <button
@@ -167,8 +181,15 @@ function SessionTiles({
                   <span className="tile-main">
                     {wet ? (
                       <CloudRain size={20} aria-hidden="true" />
-                    ) : (
+                    ) : sign === "dry" ? (
                       <Sun size={20} aria-hidden="true" />
+                    ) : (
+                      <CircleQuestionMark
+                        className="unknown"
+                        size={20}
+                        role="img"
+                        aria-label="Rain not known"
+                      />
                     )}
                     <span className={bandClass(combined.temperature.value)}>
                       {format.temperature(combined.temperature.value)}
@@ -177,9 +198,7 @@ function SessionTiles({
                   <span className="tile-rows">
                     <span>
                       <CloudRain size={12} aria-hidden="true" />
-                      {combined.rainVoters
-                        ? `${combined.rainVotes} of ${combined.rainVoters} expect rain`
-                        : "No rain value"}
+                      {rainText(combined)}
                     </span>
                     <span>
                       <Wind size={12} aria-hidden="true" />
@@ -239,6 +258,7 @@ export function WeekendOverview({
     body = <Empty action={retry}>{data.message}</Empty>;
   else {
     const { points, failures, statuses, saved, fetchedAt } = data.value;
+    const age = freshness(fetchedAt, now);
     // Only the 3 race days, so the charts match the sessions.
     const weekend = points.filter(
       (point) => point.time >= start && point.time < end,
@@ -270,7 +290,9 @@ export function WeekendOverview({
               ? "No forecast could be loaded."
               : "Offline. No forecast is saved for this track yet."}
           </Empty>
-        ) : windows.length === 0 ? (
+        ) : windows.length === 0 || end <= now ? (
+          // Past hours are kept for a while, so a weekend that has just ended
+          // still has some.
           <Empty>
             {end <= now
               ? "This weekend is over."
@@ -282,6 +304,7 @@ export function WeekendOverview({
               track={track}
               sessions={sessions}
               points={points}
+              age={age}
               now={now}
               onSession={onSession}
             />

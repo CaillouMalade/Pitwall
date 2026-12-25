@@ -1,5 +1,5 @@
 // The forecast services. Each adapter turns its service's answer into
-// ForecastPoints on the same 3-hour UTC windows.
+// ForecastPoints on the same hourly UTC steps.
 
 import type { FetchLike } from "../http.ts";
 import { isNativeApp } from "../native.ts";

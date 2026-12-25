@@ -7,6 +7,7 @@ import {
   frameAt,
   interpolateFrame,
   RAIN_SCALE,
+  frameNote,
   rainColour,
   type RainGrid,
 } from "../lib/rain-map.ts";
@@ -364,10 +365,7 @@ export function RainMap({
   }, [map, frame, mode]);
 
   const loading = mode === "forecast" ? grid : radar;
-  const dry =
-    mode === "forecast" &&
-    ready !== null &&
-    ready.frames[index].every((value) => (value ?? 0) * 4 < RAIN_SCALE[0][0]);
+  const note = mode === "forecast" && ready ? frameNote(ready, at) : null;
 
   return (
     <Card
@@ -414,9 +412,9 @@ export function RainMap({
               : `No rain radar right now: ${loading.message}`}
           </p>
         )}
-        {dry && (
+        {note && (
           <p className="map-note quiet" role="status">
-            No rain in this forecast at this time
+            {note}
           </p>
         )}
       </div>

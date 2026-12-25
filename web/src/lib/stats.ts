@@ -8,8 +8,8 @@ import { directionVote, meanDirection, type DirectionVote } from "./wind.ts";
 import { HOUR, windowStart } from "./windows.ts";
 
 /**
- * A centre "expects rain" in an hour from 0.2 mm: about what it takes to wet a
- * track. A trace of 0.1 mm, which most models produce under any grey sky, does
+ * A centre "expects rain" in an hour from 0.2 mm. The limit is this app's choice,
+ * not a measure of when a track gets wet. A trace of 0.1 mm, which most models produce under any grey sky, does
  * not count. (With 3-hour windows the threshold was 0.5 mm.)
  */
 export const RAIN_THRESHOLD_MM = 0.2;
@@ -43,6 +43,11 @@ export interface CombinedWindow {
   /** How many centres expect at least RAIN_THRESHOLD_MM, of how many with a value. */
   rainVotes: number;
   rainVoters: number;
+  /**
+   * Centres among the voters that expect no rain in the hours they have, but do
+   * not have every hour. They are not votes for a dry period. Always 0 for one hour.
+   */
+  rainIncomplete: number;
   direction: DirectionVote | null;
 }
 
@@ -134,6 +139,7 @@ export function combineWindow(
     rain: estimate(centres.map((item) => item.rain)),
     rainVotes: rains.filter((rain) => rain >= RAIN_THRESHOLD_MM).length,
     rainVoters: rains.length,
+    rainIncomplete: 0,
     direction: directionVote(centres.map((item) => item.windDeg)),
   };
 }
@@ -171,12 +177,6 @@ export function hoursOf(start: number, end: number): number[] {
   return hours;
 }
 
-/** What one source says for a whole period. */
-export interface PeriodPoint extends ForecastPoint {
-  /** The wettest hour of the period, in mm; null when no hour has a value. */
-  peakRain: number | null;
-}
-
 /**
  * Each source's hours of a period as one row: mean temperature and wind, the
  * direction as the mean arrow, and the rain total. A source that misses the
@@ -186,7 +186,7 @@ export function periodPoints(
   points: readonly ForecastPoint[],
   start: number,
   end: number,
-): PeriodPoint[] {
+): ForecastPoint[] {
   const hours = hoursOf(start, end);
   const wanted = new Set(hours);
   const bySource = new Map<string, ForecastPoint[]>();
@@ -209,7 +209,6 @@ export function periodPoints(
         rains.length === hours.length
           ? rains.reduce((sum, rain) => sum + rain, 0)
           : null,
-      peakRain: rains.length ? Math.max(...rains) : null,
     };
   });
 }
@@ -218,12 +217,107 @@ export interface CombinedPeriod extends CombinedWindow {
   /** The hours of the period. */
   hours: number;
   /** One row per source, for the table. */
-  rows: PeriodPoint[];
+  rows: ForecastPoint[];
+}
+
+/** What one centre says about rain in a period. */
+export interface CentreRain {
+  centre: string;
+  /**
+   * Wet: an hour reaches RAIN_THRESHOLD_MM. Dry: every hour is known and none
+   * does. Incomplete: none of the known hours does, but some are missing.
+   */
+  verdict: "wet" | "dry" | "incomplete";
+  /** Start of the first hour that reaches the threshold. */
+  firstWet: number | null;
+}
+
+/** Each centre's rain per hour: the median of its sources that have a value. */
+export function rainByCentre(
+  points: readonly ForecastPoint[],
+  centre: (source: string) => string = centreOf,
+): Map<string, Map<number, number>> {
+  const amounts = new Map<string, Map<number, number[]>>();
+  for (const point of points) {
+    if (point.rain === null) continue;
+    const name = centre(point.source);
+    const hours = amounts.get(name) ?? new Map<number, number[]>();
+    hours.set(point.time, [...(hours.get(point.time) ?? []), point.rain]);
+    amounts.set(name, hours);
+  }
+  return new Map(
+    [...amounts].map(([name, hours]) => [
+      name,
+      new Map([...hours].map(([time, values]) => [time, median(values)!])),
+    ]),
+  );
+}
+
+/** A centre without any rain value in the period is left out. */
+export function centreRain(
+  points: readonly ForecastPoint[],
+  start: number,
+  end: number,
+  centre: (source: string) => string = centreOf,
+): CentreRain[] {
+  const hours = hoursOf(start, end);
+  return [...rainByCentre(points, centre)].flatMap(
+    ([name, rain]): CentreRain[] => {
+      const known = hours.filter((time) => rain.has(time));
+      if (known.length === 0) return [];
+      const firstWet =
+        known.find((time) => rain.get(time)! >= RAIN_THRESHOLD_MM) ?? null;
+      return [
+        {
+          centre: name,
+          verdict:
+            firstWet !== null
+              ? "wet"
+              : known.length === hours.length
+                ? "dry"
+                : "incomplete",
+          firstWet,
+        },
+      ];
+    },
+  );
+}
+
+export type RainVotes = Pick<
+  CombinedWindow,
+  "rainVotes" | "rainVoters" | "rainIncomplete"
+>;
+
+export function rainVotes(rows: readonly CentreRain[]): RainVotes {
+  const count = (verdict: CentreRain["verdict"]) =>
+    rows.filter((row) => row.verdict === verdict).length;
+  return {
+    rainVotes: count("wet"),
+    rainVoters: rows.length,
+    rainIncomplete: count("incomplete"),
+  };
+}
+
+/** Above this share of the centres, rain is worth a warning. */
+const RAIN_SHARE = 1 / 3;
+
+/**
+ * What the votes support. "rain": more than a third of the centres expect it.
+ * "dry": that stays untrue even if every incomplete centre turned out wet.
+ * "unknown": there is no vote, or the missing hours could decide it.
+ */
+export type RainSign = "rain" | "dry" | "unknown";
+
+export function rainSign(votes: RainVotes): RainSign {
+  const { rainVotes: wet, rainVoters: of, rainIncomplete: incomplete } = votes;
+  if (of === 0) return "unknown";
+  if (wet / of > RAIN_SHARE) return "rain";
+  return (wet + incomplete) / of > RAIN_SHARE ? "unknown" : "dry";
 }
 
 /**
  * A whole session as one answer. Rain is the total over its hours; a centre
- * "expects rain" when its wettest hour reaches RAIN_THRESHOLD_MM.
+ * "expects rain" when one of its hours reaches RAIN_THRESHOLD_MM.
  */
 export function combinePeriod(
   points: readonly ForecastPoint[],
@@ -233,23 +327,32 @@ export function combinePeriod(
 ): CombinedPeriod {
   const rows = periodPoints(points, start, end);
   const combined = combineWindow(windowStart(start), rows, centre);
-  const peaks = new Map<string, number[]>();
-  for (const row of rows) {
-    if (row.peakRain === null) continue;
-    const name = centre(row.source);
-    peaks.set(name, [...(peaks.get(name) ?? []), row.peakRain]);
-  }
-  const centrePeaks = [...peaks.values()].map((values) => median(values)!);
   return {
     ...combined,
-    rainVotes: centrePeaks.filter((peak) => peak >= RAIN_THRESHOLD_MM).length,
-    rainVoters: centrePeaks.length,
+    ...rainVotes(centreRain(points, start, end, centre)),
     hours: hoursOf(start, end).length,
     rows,
   };
 }
 
 export type Confidence = "high" | "medium" | "low" | "unknown";
+
+/**
+ * How far the centres agree on rain, whichever way the incomplete ones would
+ * have gone. Two centres that agree are "some spread" at best.
+ */
+export function rainGrade(votes: RainVotes): Confidence {
+  const { rainVotes: wet, rainVoters: of, rainIncomplete: incomplete } = votes;
+  if (of - incomplete < 2 || incomplete / of > RAIN_SHARE) return "unknown";
+  const low = wet / of;
+  const high = (wet + incomplete) / of;
+  const split =
+    low <= 0.5 && high >= 0.5
+      ? 0.5
+      : Math.max(Math.min(low, 1 - low), Math.min(high, 1 - high));
+  if (split > 0.34) return "low";
+  return split <= 0.15 && of >= MIN_FOR_RANGE ? "high" : "medium";
+}
 
 /**
  * How much to trust the combined answer, from how far the centres are apart.
@@ -276,12 +379,7 @@ export function confidence(window: CombinedWindow): {
   const temperature = grade(width(window.temperature), 2, 4);
   // In m/s: 2 m/s is about 7 km/h.
   const wind = grade(width(window.wind), 2, 4);
-  let rain: Confidence = "unknown";
-  if (window.rainVoters >= 2) {
-    const share = window.rainVotes / window.rainVoters;
-    const split = Math.min(share, 1 - share);
-    rain = split <= 0.15 ? "high" : split <= 0.34 ? "medium" : "low";
-  }
+  const rain = rainGrade(window);
   const order: Confidence[] = ["high", "medium", "low"];
   const known = [temperature, rain, wind].filter((item) => item !== "unknown");
   const overall = known.length

@@ -1404,6 +1404,10 @@ input[type="range"] {
   color: var(--temp);
 }
 
+.tile-main svg.unknown {
+  color: var(--text-3);
+}
+
 .session-tile.wet .tile-main svg {
   color: var(--rain);
 }

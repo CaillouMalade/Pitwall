@@ -4,6 +4,7 @@ import { ArrowUp, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import {
   agreementText,
   rainText,
+  rainVerdict,
   rangeText,
   sessionMessage,
   sourceRows,
@@ -28,7 +29,6 @@ import {
   combineWindow,
   confidence,
   RAIN_THRESHOLD_MM,
-  type CombinedPeriod,
   type Confidence,
   type Estimate,
 } from "../lib/stats.ts";
@@ -187,20 +187,6 @@ export function SessionDashboard({
   );
 }
 
-function verdict(combined: CombinedPeriod): string {
-  const { rainVotes: votes, rainVoters: of } = combined;
-  if (of === 0) return "No forecast gives rain for this session yet.";
-  if (votes === 0)
-    return `Dry: none of the ${of} forecasting centres expects rain.`;
-  if (votes === of) return `Wet: all ${of} forecasting centres expect rain.`;
-  const share = votes / of;
-  if (share >= 0.66)
-    return `Rain is likely: ${votes} of ${of} centres expect it.`;
-  if (share <= 0.34)
-    return `Probably dry: ${votes} of ${of} centres expect${votes === 1 ? "s" : ""} rain.`;
-  return `Could go either way: ${votes} of ${of} centres expect rain.`;
-}
-
 function SessionView({
   track,
   sessions,
@@ -303,7 +289,7 @@ function SessionView({
     <>
       <Card className="verdict-card" label="Combined">
         <div className="verdict">
-          <p className="verdict-text">{verdict(combined)}</p>
+          <p className="verdict-text">{rainVerdict(combined)}</p>
           <ConfidenceBadge
             level={grades.overall}
             text={agreementText(grades)}
@@ -365,13 +351,7 @@ function SessionView({
             tone="rain"
             label="Rain, 3 hours before"
             value={formatValue(before.rain.value, "mm")}
-            detail={
-              before.rainVoters
-                ? before.rainVotes * 2 >= before.rainVoters
-                  ? "Track may still be damp"
-                  : "Dry track likely"
-                : "No value"
-            }
+            detail={rainText(before)}
           />
         </div>
       </Card>

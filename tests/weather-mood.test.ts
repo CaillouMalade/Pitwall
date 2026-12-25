@@ -43,3 +43,15 @@ test("the weekend's mood follows its mean temperature and its rain", () => {
     { band: "hot", sky: "rain" },
   );
 });
+
+test("no sun over a weekend whose rain is partly unknown", () => {
+  const dry = { temperature: 20, wet: false };
+  const unknown = { temperature: 20, wet: null };
+  assert.deepEqual(weatherMood([dry, dry]), { band: "mild", sky: "sun" });
+  assert.deepEqual(weatherMood([dry, unknown]), { band: "mild", sky: null });
+  assert.deepEqual(weatherMood([unknown]), { band: "mild", sky: null });
+  assert.deepEqual(weatherMood([dry, dry, { ...dry, wet: true }, unknown]), {
+    band: "mild",
+    sky: "cloud",
+  });
+});

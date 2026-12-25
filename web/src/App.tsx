@@ -16,6 +16,7 @@ import { WeekendDialog } from "./components/WeekendDialog.tsx";
 import { WeekendOverview } from "./components/WeekendOverview.tsx";
 import { Welcome } from "./components/Welcome.tsx";
 import { BUILT_IN_TRACKS } from "./data/built-in-tracks.ts";
+import { freshness } from "./lib/freshness.ts";
 import type { HistoryPeriod } from "./lib/history-source.ts";
 import { isNativeApp, onNativeBack } from "./lib/native.ts";
 import { fetchZone } from "./lib/rain-map.ts";
@@ -28,7 +29,7 @@ import {
   type WeekendPlan,
 } from "./lib/sessions.ts";
 import { centreOf } from "./lib/sources.ts";
-import { combinePeriod } from "./lib/stats.ts";
+import { combinePeriod, rainSign } from "./lib/stats.ts";
 import {
   loadPlans,
   loadUserTracksBeside,
@@ -186,6 +187,10 @@ export default function App() {
   }, [track.id, track.latitude, track.longitude, track.timezone, online]);
 
   const forecast = useForecast(track);
+  const age =
+    forecast.data.state === "ready"
+      ? freshness(forecast.data.value.fetchedAt, now)
+      : null;
   // The weekend still to come sets the colours: its temperature and its sky.
   const mood = useMemo(() => {
     if (forecast.data.state !== "ready") return null;
@@ -196,18 +201,17 @@ export default function App() {
         const combined = combinePeriod(points, item.start, item.end, (source) =>
           centreOf(source, track),
         );
+        const sign = age === "expired" ? "unknown" : rainSign(combined);
         return {
           temperature: combined.temperature.value,
-          wet:
-            combined.rainVoters === 0
-              ? null
-              : combined.rainVotes * 2 >= combined.rainVoters,
+          wet: sign === "unknown" ? null : sign === "rain",
         };
       }),
     );
-    // The clock only matters when a session ends, so `now` is left out.
+    // The clock only matters when a session ends or the forecast gets too old,
+    // so `now` is left out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forecast.data, sessions]);
+  }, [forecast.data, sessions, age]);
   // Tracks that were deleted since drop out of the comparison.
   const chosen = (compared ?? defaultChoices(tracks, track)).filter((choice) =>
     tracks.some((item) => item.id === choice.id),
@@ -242,7 +246,11 @@ export default function App() {
   };
 
   return (
-    <div className="app" data-mood={mood?.band ?? "calm"} data-sky={mood?.sky}>
+    <div
+      className="app"
+      data-mood={mood?.band ?? "calm"}
+      data-sky={mood?.sky ?? undefined}
+    >
       <div className="ambient" aria-hidden="true">
         <i />
         <i />

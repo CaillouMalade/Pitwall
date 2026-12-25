@@ -199,7 +199,7 @@ test("rain text counts the centres that expect rain", () => {
       rain: null,
     },
   ]);
-  assert.equal(rainText(none), "No value");
+  assert.equal(rainText(none), "No rain value");
 });
 
 test("sources text", () => {

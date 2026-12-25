@@ -8,9 +8,11 @@ import {
 } from "./sources.ts";
 import {
   MIN_FOR_RANGE,
+  rainSign,
   type CombinedWindow,
   type Confidence,
   type Estimate,
+  type RainVotes,
 } from "./stats.ts";
 import type { ForecastPoint } from "./types.ts";
 import { compassSector, type Sector } from "./wind.ts";
@@ -57,10 +59,36 @@ export function agreementText(
   return about ? `Some spread in ${about}` : "Some spread";
 }
 
-/** "3 of 9 expect rain" */
-export function rainText(window: CombinedWindow): string {
-  if (window.rainVoters === 0) return "No value";
-  return `${window.rainVotes} of ${window.rainVoters} expect rain`;
+/** "3 of 9 expect rain", and how many of the 9 miss some hours. */
+export function rainText(window: RainVotes): string {
+  if (window.rainVoters === 0) return "No rain value";
+  const votes = `${window.rainVotes} of ${window.rainVoters} expect rain`;
+  return window.rainIncomplete
+    ? `${votes}, ${window.rainIncomplete} incomplete`
+    : votes;
+}
+
+/** The headline of a session: what the centres' votes on rain add up to. */
+export function rainVerdict(window: RainVotes): string {
+  const { rainVotes: wet, rainVoters: of, rainIncomplete: incomplete } = window;
+  if (of === 0) return "No forecast gives rain for this session yet.";
+  const missing = incomplete
+    ? ` ${incomplete} do${incomplete === 1 ? "es" : ""} not cover every hour.`
+    : "";
+  const count = `${wet} of ${of} centres expect${wet === 1 ? "s" : ""}`;
+  switch (rainSign(window)) {
+    case "rain":
+      if (wet === of) return `Wet: all ${of} forecasting centres expect rain.`;
+      return wet / of >= 2 / 3
+        ? `Rain is likely: ${count} it.${missing}`
+        : `Could go either way: ${count} rain.${missing}`;
+    case "dry":
+      return wet === 0 && !incomplete
+        ? `Dry: none of the ${of} forecasting centres expects rain.`
+        : `Probably dry: ${count} rain.${missing}`;
+    default:
+      return `Too little rain data to call: ${count} rain.${missing}`;
+  }
 }
 
 /** "14 sources from 9 centres" */

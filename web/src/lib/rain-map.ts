@@ -180,8 +180,26 @@ export function rainColour(rate: number): [number, number, number, number] {
 }
 
 /**
+ * What a frame's picture does not show by itself: a missing value is drawn as
+ * nothing, just like no rain, and the map stops at its last step.
+ */
+export function frameNote(grid: RainGrid, at: number): string | null {
+  if (at >= grid.times.at(-1)! + QUARTER)
+    return "This rain map does not reach this time";
+  const frame = grid.frames[frameAt(grid, at)];
+  const known = frame.filter((value) => value !== null);
+  if (known.length === 0) return "No rain values at this time";
+  if (known.length < frame.length)
+    return "Some places have no rain value at this time";
+  return known.every((value) => value * 4 < RAIN_SCALE[0][0])
+    ? "No rain in this forecast at this time"
+    : null;
+}
+
+/**
  * One frame stretched to `pixels` × `pixels`, as mm/h. Values between the grid
- * points are blended from the four around them; a missing point counts as dry.
+ * points are blended from the four around them. A missing point is drawn as nothing;
+ * frameNote says so next to the picture.
  */
 export function interpolateFrame(
   frame: readonly (number | null)[],
