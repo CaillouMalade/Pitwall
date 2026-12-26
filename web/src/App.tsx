@@ -68,16 +68,15 @@ export type PageId = (typeof PAGES)[number]["id"];
 
 type DialogId = "add-track" | "edit-track" | "weekend" | "settings" | "about";
 
-/** The colour of the app follows the weekend: dry, mixed or wet. */
-
 function useNow(): number {
-  // The weekend moves at the track's midnight; checking every minute is plenty.
-  const [now, setNow] = useState(() => Date.now());
+  // Wake an idle page once a minute. A refresh after the computer wakes
+  // needs the current time even if the next tick has not run yet.
+  const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    const timer = setInterval(() => tick((minute) => minute + 1), 60_000);
     return () => clearInterval(timer);
   }, []);
-  return now;
+  return Date.now();
 }
 
 export default function App() {
@@ -186,7 +185,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track.id, track.latitude, track.longitude, track.timezone, online]);
 
-  const forecast = useForecast(track);
+  // The sky and the current page must follow the same refresh.
+  const forecast = useForecast(
+    track,
+    page === "overview" || page === "session" ? page : null,
+  );
   const age =
     forecast.data.state === "ready"
       ? freshness(forecast.data.value.fetchedAt, now)
@@ -208,10 +211,7 @@ export default function App() {
         };
       }),
     );
-    // The clock only matters when a session ends or the forecast gets too old,
-    // so `now` is left out.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forecast.data, sessions, age]);
+  }, [forecast.data, sessions, age, now, track]);
   // Tracks that were deleted since drop out of the comparison.
   const chosen = (compared ?? defaultChoices(tracks, track)).filter((choice) =>
     tracks.some((item) => item.id === choice.id),
@@ -318,6 +318,7 @@ export default function App() {
           {page === "overview" && (
             <WeekendOverview
               track={track}
+              forecast={forecast}
               sessions={sessions}
               start={start}
               end={end}
@@ -331,6 +332,7 @@ export default function App() {
           {page === "session" && (
             <SessionDashboard
               track={track}
+              forecast={forecast}
               sessions={sessions}
               index={session}
               onIndex={setSessionIndex}

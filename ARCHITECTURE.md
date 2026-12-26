@@ -22,7 +22,7 @@ The rain map, radar, history and circuit outlines have separate paths. The rain 
 
 Paths are under `web/src/` unless they start at the repository root.
 
-- `App.tsx` owns the selected track, page, weekend and dialogs.
+- `App.tsx` owns the selected track, page, weekend and dialogs. The sky, overview and session dashboard share its forecast so a refresh updates them together.
 - `components/` draws the pages. It gets network data through hooks and loaders.
 - `lib/http.ts` applies the timeout and status checks, and turns failures into `ServiceError`.
 - `lib/providers/` has one adapter per forecast service, plus the radar list. `read.ts` has the shared validators.
@@ -67,7 +67,7 @@ A source has a rain total only when all hours are present. In the votes a centre
 Moments are stored as UTC. An IANA zone decides what a day or "14:00" means at the track. An added track uses UTC until its zone has been found.
 
 - Weekend plans store calendar dates and clock times. `sessionTimes` converts them to moments.
-- Session length is elapsed time. A local day can last 23, 24 or 25 hours.
+- Session length is elapsed time. A local day can last 23, 24 or 25 hours. The overview includes the end of a race that runs past the third day's midnight.
 - Daily history uses the track calendar. Hourly history requests one extra UTC day on both sides, then cuts to the local days.
 - CSV files contain the UTC start and the local time with its offset, so repeated hours stay distinct.
 
@@ -81,7 +81,7 @@ Memory caches last until the app closes:
 - Radar list: 10 minutes. Rain grid: 30 minutes.
 - History: 6 hours. Bundled fallback: 2 minutes.
 
-Forecast answers are keyed by service and place; assembled forecasts also include the disabled services. History keys include the track, place and zone. Keep every input that changes an answer in its key. The browser HTTP cache stays on and follows service headers.
+Forecast answers are keyed by service and place; assembled forecasts also include the disabled services. Each answer keeps its request time so a late reply cannot replace a newer snapshot of the place. History keys include the track, place and zone. Keep every input that changes an answer in its key. The browser HTTP cache stays on and follows service headers.
 
 `localStorage` keeps tracks, weekends, settings, requested outlines, up to six forecasts and up to eight "These dates" results. A saved forecast is shown only when no points load and a service failed. It keeps its original fetch time. After 3 hours an open page asks for a refresh and softens its rain alert; after 12 hours it shows no alert and no sun or rain sign.
 

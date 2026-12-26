@@ -396,7 +396,7 @@ async function serve(route: Route, services: Services) {
   const data = answer(url);
   if (data !== null)
     return route.fulfill({
-      json: services.change ? services.change(url, data) : data,
+      json: services.change ? await services.change(url, data) : data,
     });
   // A service that is asked but has nothing for the place says 404; any other
   // address is not allowed out at all.

@@ -237,7 +237,15 @@ export function loadSnapshot(
   place: string,
   store = defaultStore(),
 ): Snapshot | null {
-  return loadSnapshots(store)[place] ?? null;
+  const snapshot = loadSnapshots(store)[place];
+  if (!snapshot) return null;
+  const points = snapshot.points.filter(
+    (point) => typeof point?.source === "string" && Number.isFinite(point.time),
+  );
+  // An absent rain field in saved JSON must stay out of the dry votes.
+  for (const point of points)
+    if (!Number.isFinite(point.rain)) point.rain = null;
+  return { at: snapshot.at, points };
 }
 
 /** Keep a place's forecast, and only the most recent few places. */

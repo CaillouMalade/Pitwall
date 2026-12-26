@@ -154,7 +154,7 @@ The page then says that the start is unclear, or that rain is forecast from the 
 
 The card keeps apart what is **forecast**, what is **inferred** (whether the forecast had rain in the 3 hours before) and what is **observed**. Nothing is measured at the track, and the radar shows echoes, which is not the same as rain on the ground.
 
-**Age.** Up to 3 hours old, a forecast is shown as it is. After that the page asks for a refresh, and "Rain expected" becomes "Rain possible". After 12 hours there is no alert, no time and no sun or rain sign.
+**Age.** Up to 3 hours old, a forecast is shown as it is. After that the page asks for a refresh, and "Rain expected" becomes "Rain possible". After 12 hours Pitwall hides the alert, the rain start time and the verdict. The session tiles and combined summary withhold rain figures, and the sky no longer shows sun or rain.
 
 ## 9. The strategy timeline
 

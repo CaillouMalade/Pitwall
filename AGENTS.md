@@ -7,6 +7,8 @@ Rules for coding agents and contributors. [ARCHITECTURE.md](ARCHITECTURE.md) des
 - Check the branch. Pitwall 3 is a rewrite: do not port patches or architecture notes from 2.x without checking them against this tree.
 - Keep changes focused. Read the known gaps in ARCHITECTURE.md before building on that code.
 - Do not commit, push, tag or publish unless asked. **Pushing a `v<version>` tag publishes a desktop release.**
+- On G14, Sim and MacBook, record free disk space before building or testing. Afterwards remove only this run's `target/`, `dist/`, `build/`, temporary dependencies, caches, scratch clones or worktrees and test outputs. Preserve existing work. Verify free space returns to the baseline, allowing for the final app and files that are still needed.
+- Never use GitHub Actions macOS runners. Ask Arthur once before using the MacBook via T3. Build and test there, upload to GitHub only within the approved scope, then clean up and verify free space as above. Preserve signing keys and any app Arthur asked to keep installed.
 
 ## Commands
 

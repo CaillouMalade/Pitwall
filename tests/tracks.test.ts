@@ -17,6 +17,7 @@ import {
   loadUserTracksBeside,
   MAX_SNAPSHOTS,
   SELECTED_TRACK_KEY,
+  SNAPSHOTS_KEY,
   saveProvidersOff,
   saveSnapshot,
   saveUnits,
@@ -467,6 +468,33 @@ test("the services turned off are kept, unknown ones dropped", () => {
   assert.deepEqual(loadProvidersOff(store), ["nws", "fmi"]);
   store.setItem("pitwall-sources-off", JSON.stringify(["nws", "gone", 3]));
   assert.deepEqual(loadProvidersOff(store), ["nws"]);
+});
+
+test("a saved hour without a rain field cannot vote for dry weather", () => {
+  const store = memoryStore();
+  const hour = {
+    source: "noaa-gfs",
+    temperature: 9,
+    windSpeed: 4,
+    windDeg: 225,
+  };
+  store.setItem(
+    SNAPSHOTS_KEY,
+    JSON.stringify({
+      "45.62,9.28": {
+        at: 1000,
+        points: [
+          { ...hour, time: 0 },
+          null,
+          { ...hour, time: 3_600_000, rain: 0 },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual(
+    loadSnapshot("45.62,9.28", store)!.points.map((point) => point.rain),
+    [null, 0],
+  );
 });
 
 test("the last forecast of a place is kept, for a few places", () => {

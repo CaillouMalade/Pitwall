@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAllForecasts, type ForecastResult } from "./fetching.ts";
+import { freshness } from "./freshness.ts";
 import {
   fetchHistory,
   fetchHours,
@@ -83,13 +84,18 @@ const answers = new Map<string, Cached<ForecastPoint[]>>();
 
 function remembering(provider: ForecastProvider, place: string) {
   const key = `${provider.id}|${place}`;
+  // Keep the time of this answer. Another load may replace it in the cache
+  // while we are still waiting for the other services.
+  const cached = answers.get(key);
+  const kept = fresh(cached) ? cached : null;
+  const at = kept?.at ?? Date.now();
   return {
     ...provider,
+    at,
     forecast(location: Track, now: number) {
-      const kept = answers.get(key);
-      if (fresh(kept)) return kept.value;
+      if (kept) return kept.value;
       const entry: Cached<ForecastPoint[]> = {
-        at: Date.now(),
+        at,
         ttl: FORECAST_TTL,
         value: provider.forecast(location, now),
       };
@@ -120,12 +126,15 @@ async function fetchForecast(
   // "Updated" is when the newest answer on screen was fetched.
   const fetchedAt = Math.max(
     0,
-    ...result.statuses
-      .filter((status) => status.state === "answered")
-      .map((status) => answers.get(`${status.id}|${place}`)?.at ?? 0),
+    ...result.statuses.map((status, i) =>
+      status.state === "answered" ? providers[i].at : 0,
+    ),
   );
   const now = Date.now();
-  const snapshot = latest.get(place) ?? loadSnapshot(place);
+  // A different tab may have saved a newer answer for the same circuit.
+  const memory = latest.get(place);
+  const saved = loadSnapshot(place);
+  const snapshot = memory && (!saved || memory.at >= saved.at) ? memory : saved;
   // Nothing from a service that has been turned off since.
   const earlier = (snapshot?.points ?? []).filter((point) => {
     const provider = sourceProvider(point.source);
@@ -133,9 +142,16 @@ async function fetchForecast(
   });
   if (result.points.length > 0) {
     const points = withElapsedHours(result.points, earlier, now);
-    const kept = { at: fetchedAt, points };
-    latest.set(place, kept);
-    saveSnapshot(place, kept);
+    // A clock correction can leave a saved time far in the future.
+    if (
+      !snapshot ||
+      fetchedAt >= snapshot.at ||
+      (snapshot.at > now && freshness(snapshot.at, now) === "expired")
+    ) {
+      const kept = { at: fetchedAt, points };
+      latest.set(place, kept);
+      saveSnapshot(place, kept);
+    }
     return { ...result, points, fetchedAt, saved: false };
   }
   // Nothing came back: show the last forecast of this place, if it still reaches ahead.
@@ -209,7 +225,9 @@ export function useOnline(): boolean {
   return online;
 }
 
-export function useForecast(track: Track) {
+export type ForecastState = ReturnType<typeof useForecast>;
+
+export function useForecast(track: Track, page: "overview" | "session" | null) {
   const { providersOff } = useSettings();
   const online = useOnline();
   const key = forecastKey(track, providersOff);
@@ -220,6 +238,9 @@ export function useForecast(track: Track) {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
+    // Recheck the cache when a forecast page opens. Opening history or
+    // comparison on the same track requires no new forecast.
+    if (page === null && result?.key === key) return;
     let active = true;
     loadForecast(track, providersOff).then(
       (value) => active && setResult({ key, data: { state: "ready", value } }),
@@ -235,7 +256,7 @@ export function useForecast(track: Track) {
     };
     // The place and the chosen services are the identity here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version]);
+  }, [key, version, page]);
 
   const refresh = useCallback(() => {
     forgetForecast(track, providersOff);

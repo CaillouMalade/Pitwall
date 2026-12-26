@@ -1,6 +1,7 @@
 import {
   expect,
   openPage,
+  selectTrack,
   setWeekend,
   test,
   TEST_TIME,
@@ -19,6 +20,7 @@ const RACE = [{ name: "Race", day: 0, time: "12:00", minutes: 180 }];
 function changeRain(
   services: Services,
   edit: (value: number, time: string) => number | null,
+  firstHour?: number,
 ) {
   services.change = (url, data) => {
     if (
@@ -28,6 +30,10 @@ function changeRain(
       return data;
     const { hourly } = data as { hourly?: Record<string, unknown[]> };
     if (!hourly) return data;
+    if (firstHour !== undefined)
+      hourly.time = hourly.time.map((_, i) =>
+        new Date(firstHour + i * 60 * MINUTE).toISOString().slice(0, 16),
+      );
     for (const key of Object.keys(hourly))
       if (key.startsWith("precipitation_"))
         hourly[key] = hourly[key].map((value, i) =>
@@ -42,6 +48,98 @@ function onlyOpenMeteo(services: Services) {
   for (const host of ["api.met.no", "api.brightsky.dev", "opendataapi.dmi.dk"])
     services.down.add(host);
 }
+
+test("a late dry answer cannot replace a newer forecast after switching tracks", async ({
+  page,
+  services,
+}) => {
+  onlyOpenMeteo(services);
+  changeRain(services, () => 0);
+  const dry = services.change!;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  services.change = async (url, data) => {
+    if (url.searchParams.has("models")) await pending;
+    return dry(url, data);
+  };
+  await page.goto("/");
+  await expect.poll(() => services.requests).toContain("api.open-meteo.com");
+
+  changeRain(services, () => null);
+  await selectTrack(page, "Monza");
+  const tiles = page.getByRole("list", { name: "Sessions at a glance" });
+  await expect(tiles.getByText("No rain value")).toHaveCount(5);
+  await expect(page.locator(".rain-alert")).toHaveCount(0);
+
+  // Simulate resuming after the 10-minute cache interval with the old
+  // request still pending. Moving the wall clock leaves its timer alone.
+  await page.clock.setFixedTime(new Date(TEST_TIME.getTime() + 11 * MINUTE));
+  changeRain(services, () => 1);
+  await selectTrack(page, "Red Bull Ring");
+  await expect(tiles.getByText("8 of 8 expect rain")).toHaveCount(5);
+  const late = page.waitForResponse((response) =>
+    new URL(response.url()).searchParams.has("models"),
+  );
+  release();
+  await (await late).finished();
+  await expect(page.locator(".rain-alert")).toContainText(
+    "Rain expected in FP1",
+  );
+
+  // The next offline visit must still see the newer wet forecast.
+  services.offline = true;
+  await page.reload();
+  await expect(page.getByText(/Showing the forecast from/)).toBeVisible();
+  await expect(page.locator(".rain-alert")).toContainText(
+    "Rain expected in FP1",
+  );
+  await page.getByRole("button", { name: "Open FP1" }).click();
+  await expect(
+    page.getByRole("region", { name: "Rain outlook" }).getByRole("status"),
+  ).toHaveText("Rain expected");
+  await expect(
+    page
+      .getByRole("region", { name: "Strategy timeline" })
+      .getByRole("row", { name: /Centres expecting rain/ })
+      .getByRole("cell"),
+  ).toHaveText(Array(7).fill("8 of 8"));
+});
+
+test("the last race and its alert continue into the new year at the track", async ({
+  page,
+  services,
+}) => {
+  onlyOpenMeteo(services);
+  // Midnight in Austria is still 31 December in UTC. Rain is stamped at
+  // the end of the hour, so the first wet value is stamped 00:00 UTC.
+  await page.clock.install({ time: new Date("2026-12-31T22:50:00Z") });
+  changeRain(
+    services,
+    (_, time) => (time >= "2027-01-01T00:00" ? 1 : 0),
+    Date.UTC(2026, 11, 31),
+  );
+  await setWeekend(page, "2026-12-29", [
+    { name: "Race", day: 2, time: "23:00", minutes: 180 },
+  ]);
+  await page.goto("/");
+  const alert = page.locator(".rain-alert");
+  await expect(alert).toContainText(
+    "May start between Fri 00:00 and Fri 01:00",
+  );
+  await page.clock.fastForward(20 * MINUTE);
+  await expect(alert).toContainText("May start between 00:00 and 01:00");
+  await expect(alert).toContainText("Rain expected in Race Thu 23:00");
+  await alert.getByRole("button", { name: "Open Race" }).click();
+  const timeline = page.getByRole("region", { name: "Strategy timeline" });
+  await expect(timeline.getByRole("columnheader").nth(5)).toHaveText(
+    "Fri 00:00",
+  );
+  await expect(
+    timeline
+      .getByRole("row", { name: /Centres expecting rain/ })
+      .getByRole("cell"),
+  ).toHaveText(["–", "–", "–", "0 of 8", ...Array(5).fill("8 of 8")]);
+});
 
 test("the overview warns of the first session that may see rain", async ({
   page,
@@ -136,6 +234,16 @@ test("the strategy timeline: when rain may start, and the maps' hour", async ({
   await expect(hour("16:00")).toHaveAttribute("aria-pressed", "true");
   // The maps do not reach 3 hours before.
   await expect(hour("09:00")).toHaveCount(0);
+
+  // Keep the name and start, but shorten the race past the selected hour.
+  await page.getByRole("button", { name: "Edit sessions" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Session 1 length in minutes").fill("60");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(timeline.getByRole("columnheader")).toHaveCount(8);
+  await expect(hour("12:00")).toHaveAttribute("aria-pressed", "true");
+  await expect(slider).toHaveAttribute("aria-valuetext", "12:00");
+  await expect(row("Rain start")).toHaveCount(0);
 });
 
 test("a long timeline scrolls in its card, not the page", async ({ page }) => {
@@ -191,6 +299,9 @@ test("an open page lets its forecast age, without asking again", async ({
     page.getByRole("img", { name: "Rain not known" }).first(),
   ).toBeVisible();
   await expect(app).not.toHaveAttribute("data-sky", /./);
+  await expect(
+    page.getByRole("list", { name: "Sessions at a glance" }),
+  ).not.toContainText("expect rain");
   expect(forecastRequests()).toBe(asked);
 
   // Another page asks again; without a connection the old one is all there is.
@@ -199,6 +310,10 @@ test("an open page lets its forecast age, without asking again", async ({
   await expect(
     page.getByRole("region", { name: "Rain outlook" }).getByRole("status"),
   ).toHaveText("Forecast too old for a rain alert");
+  const combined = page.getByRole("region", { name: "Combined" });
+  await expect(combined).toContainText("Forecast too old for a rain verdict");
+  await expect(combined).not.toContainText("expect rain");
+  await expect(combined).not.toContainText("0.0 mm");
   const timeline = page.getByRole("region", { name: "Strategy timeline" });
   await expect(timeline.getByText("FP1")).toBeVisible();
   await expect(
@@ -208,8 +323,12 @@ test("an open page lets its forecast age, without asking again", async ({
 
 test("missing rain is not a dry weekend", async ({ page, services }) => {
   onlyOpenMeteo(services);
-  changeRain(services, () => null);
+  changeRain(services, () => 0);
   await page.goto("/");
+  await expect(page.locator(".app")).toHaveAttribute("data-sky", "sun");
+  // The refreshed forecast must also replace the sky behind the page.
+  changeRain(services, () => null);
+  await page.getByRole("button", { name: "Refresh forecasts" }).click();
   const tiles = page.getByRole("list", { name: "Sessions at a glance" });
   await expect(tiles.getByRole("button")).toHaveCount(5);
   await expect(tiles.getByRole("img", { name: "Rain not known" })).toHaveCount(
@@ -224,6 +343,31 @@ test("missing rain is not a dry weekend", async ({ page, services }) => {
   await expect(
     page.getByRole("region", { name: "Rain outlook" }).getByRole("status"),
   ).toHaveText("Too little rain data to say");
+  await expect(
+    page
+      .getByRole("region", { name: "Strategy timeline" })
+      .getByRole("row", { name: /Centres expecting rain/ })
+      .getByRole("cell"),
+  ).toHaveText(Array(7).fill("–"));
+});
+
+test("when a wet session ends, its sky clears if the next session is unknown", async ({
+  page,
+  services,
+}) => {
+  onlyOpenMeteo(services);
+  await page.clock.install({ time: new Date("2026-11-17T22:56:00Z") });
+  await setWeekend(page, "2026-11-17", [
+    { name: "Practice", day: 0, time: "23:00", minutes: 60 },
+    { name: "Race", day: 1, time: "01:00", minutes: 60 },
+  ]);
+  changeRain(services, (_, time) => (time === "2026-11-17T23:00" ? 1 : null));
+  await page.goto("/");
+  await expect(page.locator(".app")).toHaveAttribute("data-sky", "rain");
+  await page.clock.fastForward(10 * MINUTE);
+  await expect(page.locator(".rain-alert")).toHaveCount(0);
+  await expect(page.getByText("No rain value")).toBeVisible();
+  await expect(page.locator(".app")).not.toHaveAttribute("data-sky", /./);
 });
 
 test("rain missing for a part of the session is not dry either", async ({

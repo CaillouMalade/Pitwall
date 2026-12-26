@@ -37,7 +37,7 @@ import {
 import { strategyHours } from "../lib/strategy.ts";
 import type { ForecastPoint, Track } from "../lib/types.ts";
 import { bandClass } from "../lib/weather-mood.ts";
-import { useForecast, useRadar, useRainGrid } from "../lib/use-data.ts";
+import { type ForecastState, useRadar, useRainGrid } from "../lib/use-data.ts";
 import { COMPASS_SECTORS, voteText } from "../lib/wind.ts";
 import { HOUR, windowStart } from "../lib/windows.ts";
 import { trackZone, zoneName } from "../lib/zone.ts";
@@ -67,6 +67,7 @@ import { WindMap } from "./WindMap.tsx";
 
 interface Props {
   track: Track;
+  forecast: ForecastState;
   sessions: Session[];
   index: number;
   onIndex: (index: number) => void;
@@ -80,12 +81,13 @@ const CHART_BUFFER = 3 * HOUR;
 
 export function SessionDashboard({
   track,
+  forecast,
   sessions,
   index,
   onIndex,
   now,
 }: Props) {
-  const { data, refresh, online } = useForecast(track);
+  const { data, refresh, online } = forecast;
   const session = sessions[index];
   const zone = trackZone(track);
 
@@ -186,7 +188,7 @@ export function SessionDashboard({
           )}
           <SessionView
             // A new session starts with its own timeline.
-            key={`${session.name}-${session.start}`}
+            key={`${session.name}-${session.start}-${session.end}`}
             track={track}
             sessions={sessions}
             session={session}
@@ -233,6 +235,7 @@ function SessionView({
     [points, session.start, centre],
   );
   const age = freshness(fetchedAt, now);
+  const expired = age === "expired";
   // The outlook moves on by the hour, and ends with the session.
   const current = session.end <= now ? session.end : windowStart(now);
   const underWay = session.start <= now;
@@ -327,19 +330,25 @@ function SessionView({
     <>
       <Card className="verdict-card" label="Combined">
         <div className="verdict">
-          <p className="verdict-text">{rainVerdict(combined)}</p>
-          <ConfidenceBadge
-            level={grades.overall}
-            text={agreementText(grades)}
-          />
+          <p className="verdict-text">
+            {expired
+              ? "Forecast too old for a rain verdict"
+              : rainVerdict(combined)}
+          </p>
+          {!expired && (
+            <ConfidenceBadge
+              level={grades.overall}
+              text={agreementText(grades)}
+            />
+          )}
         </div>
         <div className="stats">
           <Stat
             tone="rain"
             label="Rain"
-            foot={agreement(grades.rain)}
-            value={formatValue(combined.rain.value, "mm")}
-            detail={rainText(combined)}
+            foot={!expired && agreement(grades.rain)}
+            value={expired ? "–" : formatValue(combined.rain.value, "mm")}
+            detail={!expired && rainText(combined)}
           />
           <Stat
             tone="temp"
@@ -388,8 +397,8 @@ function SessionView({
           <Stat
             tone="rain"
             label="Rain, 3 hours before"
-            value={formatValue(before.rain.value, "mm")}
-            detail={rainText(before)}
+            value={expired ? "–" : formatValue(before.rain.value, "mm")}
+            detail={!expired && rainText(before)}
           />
         </div>
       </Card>
@@ -399,7 +408,7 @@ function SessionView({
         hours={hours}
         sessions={sessions}
         outlook={outlook}
-        expired={age === "expired"}
+        expired={expired}
         selected={windowStart(at)}
         first={first}
         last={last}

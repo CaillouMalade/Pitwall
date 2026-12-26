@@ -28,10 +28,9 @@ import type { Session } from "../lib/sessions.ts";
 import { useFormat } from "../lib/settings.tsx";
 import { formatCoordinates } from "../lib/tracks.ts";
 import type { ForecastPoint, Track } from "../lib/types.ts";
-import { useForecast } from "../lib/use-data.ts";
+import type { ForecastState } from "../lib/use-data.ts";
 import { bandClass } from "../lib/weather-mood.ts";
 import { useOutlineLookup, useTrackShape } from "../lib/use-outline.ts";
-import { DAY } from "../lib/windows.ts";
 import { trackZone, zoneName } from "../lib/zone.ts";
 import {
   ChartGroup,
@@ -201,7 +200,9 @@ function SessionTiles({
                   <span className="tile-rows">
                     <span>
                       <CloudRain size={12} aria-hidden="true" />
-                      {rainText(combined)}
+                      {age === "expired"
+                        ? "Forecast too old"
+                        : rainText(combined)}
                     </span>
                     <span>
                       <Wind size={12} aria-hidden="true" />
@@ -211,10 +212,12 @@ function SessionTiles({
                         : ""}
                     </span>
                   </span>
-                  <ConfidenceBadge
-                    level={grades.overall}
-                    text={agreementText(grades)}
-                  />
+                  {age !== "expired" && (
+                    <ConfidenceBadge
+                      level={grades.overall}
+                      text={agreementText(grades)}
+                    />
+                  )}
                 </>
               ) : (
                 <span className="tile-empty">
@@ -275,13 +278,15 @@ function WeekendAlert({
 
 export function WeekendOverview({
   track,
+  forecast,
   sessions,
   start,
-  end,
+  end: calendarEnd,
   now,
   onSession,
 }: {
   track: Track;
+  forecast: ForecastState;
   sessions: Session[];
   /** Midnight at the track of the weekend's first day, and of the day after its last. */
   start: number;
@@ -289,7 +294,9 @@ export function WeekendOverview({
   now: number;
   onSession: (index: number) => void;
 }) {
-  const { data, refresh, online } = useForecast(track);
+  const { data, refresh, online } = forecast;
+  // A race that started on the last day can still be running after midnight.
+  const end = Math.max(calendarEnd, ...sessions.map((session) => session.end));
   const zone = trackZone(track);
   const retry = (
     <button type="button" className="button" onClick={refresh}>
@@ -305,7 +312,7 @@ export function WeekendOverview({
   else {
     const { points, failures, statuses, saved, fetchedAt } = data.value;
     const age = freshness(fetchedAt, now);
-    // Only the 3 race days, so the charts match the sessions.
+    // Include the full last session on the charts.
     const weekend = points.filter(
       (point) => point.time >= start && point.time < end,
     );
@@ -392,8 +399,7 @@ export function WeekendOverview({
           subtitle={
             <>
               {trackSubtitle(track)} · {formatDay(start, zone)} to{" "}
-              {formatDay(end - DAY / 2, zone)} · times in{" "}
-              {zoneName(start, zone)}
+              {formatDay(end - 1, zone)} · times in {zoneName(start, zone)}
             </>
           }
         >
